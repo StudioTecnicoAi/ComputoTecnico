@@ -6,3 +6,5 @@ dist/
 prezzari/
 *.computo.json
 release/
+dist-online/
+dist-server/

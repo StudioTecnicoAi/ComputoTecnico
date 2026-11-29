@@ -8,6 +8,7 @@ import { Anteprima, caricaLib } from "./anteprima.jsx";
 import { GestionePrezzari } from "./importaPrezzario.jsx";
 import { CollegaAI } from "./collegaAI.jsx";
 import { aPezzi } from "./importa.js";
+import { installaOnline, statoAbbonamento } from "./online.js";
 import { PannelloPrezzario, PREZZARI } from "./prezzario.jsx";
 
 // da dove arrivano i dati dei prezzari: file pubblicati accanto alla pagina, archivio personale (prezzari privati) o file locale
@@ -91,6 +92,9 @@ const LOCALE = typeof __LOCALE__ !== "undefined" && __LOCALE__;
 // app desktop (Electron): file sul disco, prezzari importati, collegamento MCP
 const DESKTOP = typeof window !== "undefined" && !!window.ctDesktop;
 const FILE = LOCALE || DESKTOP;
+// versione online (app.studiotecnico.ai): dati nell'account dell'utente, AI collegata dal server MCP dell'app
+// eslint-disable-next-line no-undef
+const ONLINE = typeof __ONLINE__ !== "undefined" && __ONLINE__;
 
 const { fmt, CAMPI } = K;
 const ls = {
@@ -1291,6 +1295,8 @@ function App() {
         </select>
         <button className="btn" onClick={nuovoComputo}>Nuovo</button>
         <label className="btn file-btn">Apri JSON / Excel<input type="file" accept=".json,.xlsm,.xlsx,application/json" onChange={(e) => { apriComputo(e.target.files?.[0]); e.target.value = ""; }} /></label>
+        {ONLINE && <a className="btn btn-ai" href="/collega"><span className={"pallino" + (aiAttiva ? " on" : "")} aria-hidden="true" />Collega AI</a>}
+        {ONLINE && <a className="btn" href="/account">Account</a>}
           </>
         )}
         <span className="spazio" />
@@ -1427,7 +1433,8 @@ function App() {
           </div>
         </aside>
       </div>
-      {!FILE && c && <Assistente c={c} voceAttiva={voceAttiva} getC={getC} setC={setC} docId={doc?.id} sorgente={sorgentePrezzari} prezzari={prezzari} />}
+      {ONLINE && <AvvisoAbbonamento />}
+      {!FILE && !ONLINE && c && <Assistente c={c} voceAttiva={voceAttiva} getC={getC} setC={setC} docId={doc?.id} sorgente={sorgentePrezzari} prezzari={prezzari} />}
       {drag?.x != null && <div className="fantasma" style={{ left: drag.x + 12, top: drag.y + 8 }}>{drag.etichetta}</div>}
       {collega && <CollegaAI chiudi={() => setCollega(false)} toast={toast} />}
       {gestPz && <GestionePrezzari prezzari={prezzari} salva={PZ.salva} elimina={PZ.elimina} chiudi={() => setGestPz(false)} toast={toast} />}
@@ -1442,4 +1449,19 @@ function App() {
   );
 }
 
-createRoot(document.getElementById("root")).render(<App />);
+// avviso della prova gratuita o dell'abbonamento scaduto (solo online)
+function AvvisoAbbonamento() {
+  const [st, setSt] = useState(null);
+  useEffect(() => { statoAbbonamento().then(setSt, () => {}); }, []);
+  if (!st || (st.stato === "attivo" && !st.in_prova)) return null;
+  const scaduto = st.stato !== "attivo";
+  if (!scaduto && st.giorni_rimasti > 5) return null;
+  return (
+    <div className={"avviso-abb" + (scaduto ? " scaduto" : "")} role="status">
+      <span>{scaduto ? "La prova gratuita è finita: i computi restano tuoi e consultabili, per modificarli e usare l'AI serve l'abbonamento." : "Prova gratuita: " + st.giorni_rimasti + (st.giorni_rimasti === 1 ? " giorno rimasto." : " giorni rimasti.")}</span>
+      <a className="btn pieno" href="/account">{scaduto ? "Attiva l'abbonamento" : "Scegli il piano"}</a>
+    </div>
+  );
+}
+
+if (!ONLINE || installaOnline()) createRoot(document.getElementById("root")).render(<App />);

@@ -2,28 +2,33 @@
 import { build } from "esbuild";
 import { mkdirSync, copyFileSync, readFileSync, writeFileSync, readdirSync } from "node:fs";
 
-for (const d of ["dist/dwg", "dist/lib", "dist/font"]) mkdirSync(d, { recursive: true });
+// OUT=cartella di uscita; ONLINE=1 costruisce la versione online (app.studiotecnico.ai) con l'id dell'app Base44
+const OUT = process.env.OUT || "dist";
+const ONLINE = process.env.ONLINE === "1";
+const APP_ID = process.env.CT_APP_ID || "6b0c9e6bdb69535bde6323a9";
+
+for (const d of [OUT + "/dwg", OUT + "/lib", OUT + "/font"]) mkdirSync(d, { recursive: true });
 
 await build({
   entryPoints: ["app/src/app.jsx"], bundle: true, format: "iife", minify: true, jsx: "automatic",
-  define: { "process.env.NODE_ENV": '"production"' }, outfile: "dist/app.js", logLevel: "warning",
+  define: { "process.env.NODE_ENV": '"production"', __ONLINE__: String(ONLINE), __CT_APP_ID__: JSON.stringify(APP_ID) }, outfile: OUT + "/app.js", logLevel: "warning",
 });
 await build({
   entryPoints: ["app/src/dwgworker.js"], bundle: true, format: "esm", platform: "browser", minify: true,
-  external: ["node:*"], outfile: "dist/dwg/worker.js", logLevel: "warning",
+  external: ["node:*"], outfile: OUT + "/dwg/worker.js", logLevel: "warning",
 });
 // export PDF/Excel e anteprima: pacchetto a parte, caricato solo quando serve
 await build({
   entryPoints: ["app/src/esporta/index.js"], bundle: true, format: "iife", platform: "browser", minify: true,
-  define: { "process.env.NODE_ENV": '"production"', global: "globalThis" }, outfile: "dist/lib/esporta.js", logLevel: "warning",
+  define: { "process.env.NODE_ENV": '"production"', global: "globalThis" }, outfile: OUT + "/lib/esporta.js", logLevel: "warning",
   supported: { "top-level-await": true }, external: ["fs", "path", "crypto"],
 });
-copyFileSync("node_modules/sql.js/dist/sql-wasm.wasm", "dist/lib/sql-wasm.wasm");
+copyFileSync("node_modules/sql.js/dist/sql-wasm.wasm", OUT + "/lib/sql-wasm.wasm");
 // il carattere ESC grezzo (in una stringa) diventa la sequenza \x1b: stesso significato, file di solo testo
-writeFileSync("dist/lib/pdf.worker.min.mjs", readFileSync("node_modules/pdfjs-dist/build/pdf.worker.min.mjs", "utf8").replaceAll("\x1b", "\\x1b"));
-for (const f of readdirSync("app/font")) if (/\.(ttf|txt)$/.test(f)) copyFileSync("app/font/" + f, "dist/font/" + f);
-mkdirSync("dist/font/ui", { recursive: true });
-for (const f of readdirSync("app/font/ui")) copyFileSync("app/font/ui/" + f, "dist/font/ui/" + f);
+writeFileSync(OUT + "/lib/pdf.worker.min.mjs", readFileSync("node_modules/pdfjs-dist/build/pdf.worker.min.mjs", "utf8").replaceAll("\x1b", "\\x1b"));
+for (const f of readdirSync("app/font")) if (/\.(ttf|txt)$/.test(f)) copyFileSync("app/font/" + f, OUT + "/font/" + f);
+mkdirSync(OUT + "/font/ui", { recursive: true });
+for (const f of readdirSync("app/font/ui")) copyFileSync("app/font/ui/" + f, OUT + "/font/ui/" + f);
 // caratteri dell'interfaccia inclusi nell'app: funziona anche senza internet e non chiama servizi esterni
 const ff = (fam, file, peso, stile = "normal") => `@font-face{font-family:"${fam}";src:url("font/${file}");font-weight:${peso};font-style:${stile};font-display:swap}`;
 const fontCss = [
@@ -32,12 +37,17 @@ const fontCss = [
   ff("IBM Plex Mono", "ui/IBMPlexMono-Regular.woff2", 400), ff("IBM Plex Mono", "ui/IBMPlexMono-Medium.woff2", 500), ff("IBM Plex Mono", "ui/IBMPlexMono-SemiBold.woff2", "600 700"),
   ff("Barlow Semi Condensed", "BarlowSemiCondensed-Regular.ttf", 400), ff("Barlow Semi Condensed", "BarlowSemiCondensed-SemiBold.ttf", "500 600"), ff("Barlow Semi Condensed", "BarlowSemiCondensed-Bold.ttf", 700),
 ].join("\n");
+// strumenti del server MCP online, per il server dell'app Base44 (ESM, senza interfaccia)
+await build({
+  entryPoints: ["app/src/server/mcpOnline.js"], bundle: true, format: "esm", platform: "neutral", minify: false,
+  outfile: "dist-server/mcpOnline.js", logLevel: "warning",
+});
 const wasm = "node_modules/@mlightcad/libredwg-web/wasm/libredwg-web.wasm";
-copyFileSync(wasm, "dist/dwg/libredwg-web.wasm");
+copyFileSync(wasm, OUT + "/dwg/libredwg-web.wasm");
 
 const css = readFileSync("app/src/stile.css", "utf8");
-const js = readFileSync("dist/app.js", "utf8").replaceAll("</script", "<\\/script");
-writeFileSync("dist/index.html", `<!doctype html>
+const js = readFileSync(OUT + "/app.js", "utf8").replaceAll("</script", "<\\/script");
+writeFileSync(OUT + "/index.html", `<!doctype html>
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ComputoTecnico</title>
 <style>${fontCss}\n${css}</style></head><body>
@@ -45,4 +55,4 @@ writeFileSync("dist/index.html", `<!doctype html>
 <script>${js}</script>
 </body></html>
 `);
-console.log("dist/ pronto");
+console.log(OUT + "/ pronto");

@@ -10,9 +10,11 @@
     "pacchetto": "npm run build && electron-builder --publish never",
     "pacchetto:win": "npm run build && electron-builder --win --publish never",
     "pacchetto:mac": "npm run build && electron-builder --mac --publish never",
-    "pacchetto:linux": "npm run build && electron-builder --linux --publish never"
+    "pacchetto:linux": "npm run build && electron-builder --linux --publish never",
+    "online": "ONLINE=1 OUT=dist-online node scripts/build.mjs"
   },
   "devDependencies": {
+    "@base44/sdk": "0.8.63",
     "@mlightcad/libredwg-web": "0.9.3",
     "electron": "45.2.3",
     "electron-builder": "26.18.0",
