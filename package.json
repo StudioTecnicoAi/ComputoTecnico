@@ -52,7 +52,7 @@
     "asarUnpack": [
       "desktop/mcp.cjs"
     ],
-    "artifactName": "${productName}-${version}-${os}-${arch}.${ext}",
+    "artifactName": "${productName}-${os}-${arch}.${ext}",
     "win": {
       "target": [
         {

@@ -1,0 +1,370 @@
+{
+ "nome_file": "Ristrutturazione appartamento piano primo",
+ "tipo": "estimativo",
+ "titolo_lavori": "LAVORI A MISURA",
+ "intestazione": {
+  "oggetto": "Ristrutturazione interna appartamento piano primo",
+  "committente": "Famiglia Rossi",
+  "comune": "Comune di Verona",
+  "provincia": "Provincia di Verona",
+  "data": "27/11/2026",
+  "tecnico": "Geom. Marco Bianchi",
+  "titolo": "COMPUTO METRICO ESTIMATIVO"
+ },
+ "imprese": [
+  {
+   "nome": "Costruzioni Valfiorita srl"
+  },
+  {
+   "nome": "Impianti Ardena snc"
+  }
+ ],
+ "ordine_capitoli": [
+  "DEMOLIZIONI",
+  "MURATURE E TRAMEZZATURE",
+  "SOTTOFONDI E MASSETTI",
+  "INTONACI",
+  "PAVIMENTI E RIVESTIMENTI",
+  "SERRAMENTI INTERNI",
+  "OPERE DA PITTORE",
+  "IMPIANTO ELETTRICO E FOTOVOLTAICO",
+  "IMPIANTO IDRICO-SANITARIO",
+  "SPESE TECNICHE E ONERI"
+ ],
+ "sal": [
+  {
+   "data": "20/12/2026"
+  }
+ ],
+ "voci": [
+  {
+   "id": "v1",
+   "cat": "DEMOLIZIONI",
+   "tariffa": "VEN26-01.05.19.c",
+   "descrizione": "Demolizione parziale o totale di pavimenti freddi e relativi battiscopa, compreso il sottofondo fino a 8 cm, la cernita e l'accatastamento del materiale nell'ambito del cantiere.",
+   "um": "m²",
+   "prezzo": 15.71,
+   "impresa": "Costruzioni Valfiorita srl",
+   "misure": [
+    {
+     "desc": "soggiorno-cucina",
+     "lung": 6.5,
+     "larg": 4.8,
+     "sal": [
+      {
+       "lung": 6.5,
+       "larg": 4.8
+      }
+     ]
+    },
+    {
+     "desc": "camere",
+     "lung": 4.3,
+     "larg": 3.8,
+     "sal": [
+      {
+       "lung": 4.3,
+       "larg": 3.8
+      }
+     ]
+    },
+    {
+     "desc": "",
+     "lung": 3.3,
+     "larg": 3.3,
+     "sal": [
+      {
+       "lung": 3.3,
+       "larg": 3.3
+      }
+     ]
+    },
+    {
+     "desc": "bagno e disimpegno",
+     "lung": 2.7,
+     "larg": 2.3,
+     "sal": [
+      {
+       "lung": 2.7,
+       "larg": 2.3
+      }
+     ]
+    },
+    {
+     "desc": "",
+     "lung": 4.4,
+     "larg": 1.1,
+     "sal": [
+      {
+       "lung": 4.4,
+       "larg": 1.1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "v2",
+   "cat": "DEMOLIZIONI",
+   "tariffa": "VEN26-AT.20.045.01",
+   "descrizione": "Trasporto a discarica autorizzata di materiale di rifiuto e detriti, compresi carico, scarico e oneri di conferimento.",
+   "um": "m³",
+   "prezzo": 65.2,
+   "impresa": "Costruzioni Valfiorita srl",
+   "misure": [
+    {
+     "desc": "da demolizione pavimenti",
+     "par": 1,
+     "lung": 62.6,
+     "h": 0.08,
+     "sal": [
+      {
+       "par": 1,
+       "lung": 62.6,
+       "h": 0.08
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "v3",
+   "cat": "MURATURE E TRAMEZZATURE",
+   "tariffa": "NP.01",
+   "descrizione": "Tramezzatura in laterizio forato spessore 8 cm, posato con malta bastarda, compresi architravi, ammorsature e ponteggi di servizio.",
+   "um": "m²",
+   "prezzo": 38.5,
+   "impresa": "Costruzioni Valfiorita srl",
+   "misure": [
+    {
+     "desc": "nuovo bagno",
+     "lung": 2.7,
+     "h": 2.7,
+     "sal": [
+      {
+       "lung": 2.7,
+       "h": 2.7
+      }
+     ]
+    },
+    {
+     "desc": "",
+     "lung": 2.3,
+     "h": 2.7,
+     "sal": [
+      {
+       "lung": 2.3,
+       "h": 2.7
+      }
+     ]
+    },
+    {
+     "desc": "a dedurre porta",
+     "par": -1,
+     "lung": 0.8,
+     "h": 2.1,
+     "sal": [
+      {
+       "par": -1,
+       "lung": 0.8,
+       "h": 2.1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "v4",
+   "cat": "SOTTOFONDI E MASSETTI",
+   "tariffa": "VEN26-01.13.02.00",
+   "descrizione": "Massetto formato da sabbia e cemento dosato a 3 q.li per m³ di impasto, steso a regola d'arte, livellato e frattazzato, spessore medio 6 cm.",
+   "um": "m²",
+   "prezzo": 23.96,
+   "impresa": "Costruzioni Valfiorita srl",
+   "misure": []
+  },
+  {
+   "id": "v5",
+   "cat": "INTONACI",
+   "tariffa": "VEN26-01.18.02.a",
+   "descrizione": "Intonaco civile su superfici interne, eseguito con malta bastarda in due strati, compresi spigoli e raccordi.",
+   "um": "m²",
+   "prezzo": 25.38,
+   "impresa": "Costruzioni Valfiorita srl",
+   "misure": [
+    {
+     "desc": "pareti nuove bagno",
+     "par": 2,
+     "lung": 5.0,
+     "h": 2.7,
+     "sal": [
+      null
+     ]
+    },
+    {
+     "desc": "ripristini",
+     "par": 1,
+     "lung": 18.0,
+     "h": 0.6,
+     "sal": [
+      null
+     ]
+    }
+   ]
+  },
+  {
+   "id": "v6",
+   "cat": "PAVIMENTI E RIVESTIMENTI",
+   "tariffa": "NP.02",
+   "descrizione": "Pavimento in gres porcellanato formato 60×60 cm, posato a colla su massetto esistente, fugato e pulito.",
+   "um": "m²",
+   "prezzo": 58.0,
+   "impresa": "Costruzioni Valfiorita srl",
+   "misure": []
+  },
+  {
+   "id": "v7",
+   "cat": "PAVIMENTI E RIVESTIMENTI",
+   "tariffa": "NP.03",
+   "descrizione": "Rivestimento del bagno in piastrelle di ceramica 30×60 cm fino a 2,20 m di altezza, compresi pezzi speciali.",
+   "um": "m²",
+   "prezzo": 62.0,
+   "impresa": "Costruzioni Valfiorita srl",
+   "misure": [
+    {
+     "desc": "bagno",
+     "par": 1,
+     "lung": 9.8,
+     "h": 2.2,
+     "sal": [
+      null
+     ]
+    },
+    {
+     "desc": "a dedurre porta",
+     "par": -1,
+     "lung": 0.7,
+     "h": 2.1,
+     "sal": [
+      null
+     ]
+    }
+   ]
+  },
+  {
+   "id": "v8",
+   "cat": "PAVIMENTI E RIVESTIMENTI",
+   "tariffa": "NP.04",
+   "descrizione": "Battiscopa in gres porcellanato h 8 cm, posato a colla.",
+   "um": "m",
+   "prezzo": 9.8,
+   "impresa": "Costruzioni Valfiorita srl",
+   "misure": [
+    {
+     "desc": "soggiorno-cucina",
+     "lung": 22.6,
+     "sal": [
+      null
+     ]
+    },
+    {
+     "desc": "camere e studio",
+     "lung": 41.8,
+     "sal": [
+      null
+     ]
+    }
+   ]
+  },
+  {
+   "id": "v9",
+   "cat": "SERRAMENTI INTERNI",
+   "tariffa": "NP.05",
+   "descrizione": "Porta interna a battente in legno tamburato laccato bianco 80×210 cm, completa di telaio, coprifili e maniglia.",
+   "um": "cad",
+   "prezzo": 420.0,
+   "impresa": "Costruzioni Valfiorita srl",
+   "misure": [
+    {
+     "desc": "camere, studio, bagno",
+     "par": 4,
+     "sal": [
+      null
+     ]
+    },
+    {
+     "desc": "ripostiglio",
+     "par": 1,
+     "sal": [
+      null
+     ]
+    }
+   ]
+  },
+  {
+   "id": "v10",
+   "cat": "OPERE DA PITTORE",
+   "tariffa": "NP.06",
+   "descrizione": "Tinteggiatura a due mani di idropittura traspirante su pareti e soffitti, compresa la preparazione del fondo.",
+   "um": "m²",
+   "prezzo": 8.4,
+   "impresa": "Costruzioni Valfiorita srl",
+   "misure": [
+    {
+     "desc": "pareti e soffitti",
+     "par": 1,
+     "lung": 286.0,
+     "sal": [
+      null
+     ]
+    }
+   ]
+  },
+  {
+   "id": "v11",
+   "cat": "IMPIANTO ELETTRICO E FOTOVOLTAICO",
+   "tariffa": "NP.07",
+   "descrizione": "Punto presa 10/16 A in esecuzione incassata, compresi scatola, frutto, placca e collegamento alla dorsale.",
+   "um": "cad",
+   "prezzo": 68.0,
+   "impresa": "Impianti Ardena snc",
+   "misure": []
+  },
+  {
+   "id": "v12",
+   "cat": "IMPIANTO IDRICO-SANITARIO",
+   "tariffa": "NP.08",
+   "descrizione": "Vaso sospeso in ceramica con cassetta a incasso e placca di comando, compresi raccordi e collegamenti.",
+   "um": "cad",
+   "prezzo": 380.0,
+   "impresa": "Impianti Ardena snc",
+   "misure": [
+    {
+     "desc": "bagno",
+     "par": 1,
+     "sal": [
+      null
+     ]
+    }
+   ]
+  },
+  {
+   "id": "v13",
+   "cat": "IMPIANTO IDRICO-SANITARIO",
+   "tariffa": "NP.09",
+   "descrizione": "Piatto doccia in ceramica 90×90 cm con piletta e miscelatore termostatico.",
+   "um": "cad",
+   "prezzo": 520.0,
+   "impresa": "Impianti Ardena snc",
+   "misure": [
+    {
+     "desc": "bagno",
+     "par": 1,
+     "sal": [
+      null
+     ]
+    }
+   ]
+  }
+ ]
+}
