@@ -270,7 +270,7 @@ export class Visore {
       cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = "#151a17";
+    ctx.fillStyle = "#0F1A2E";
     ctx.fillRect(0, 0, this.W, this.H);
     const m = this.m;
     if (!m) return;

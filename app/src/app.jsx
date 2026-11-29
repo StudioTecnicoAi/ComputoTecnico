@@ -473,7 +473,7 @@ function Gruppo({ g, liv, path, ctx }) {
   const [rin, setRin] = useState(null);
   const n = (gg) => gg.voci.length + gg.figli.reduce((a, f) => a + n(f), 0);
   return (
-    <div className={"gruppo liv" + liv}>
+    <div className={"gruppo liv" + liv} id={"cap-" + k.replace(/[^A-Za-z0-9]+/g, "-")}>
       <div className={"g-head" + (ctx.drag?.over === "g:" + k ? " sopra" : "")} data-drop={"g:" + JSON.stringify(path)} role="button" tabIndex={0} onClick={() => ctx.toggleChiuso(k)} onKeyDown={(e) => { if (e.key === "Enter") ctx.toggleChiuso(k); }}>
         <Chev open={!chiuso} />
         <span className="g-nome">
@@ -513,6 +513,51 @@ function Gruppo({ g, liv, path, ctx }) {
 }
 
 const r2 = (x) => Math.round(x * 100) / 100;
+function Marchio() {
+  return (
+    <svg className="marchio-segno" viewBox="0 0 26 26" aria-hidden="true">
+      <rect x="1" y="1" width="24" height="24" rx="3" fill="none" stroke="currentColor" strokeWidth="2" />
+      <path d="M1 9h24M1 17h24M9 1v24" stroke="currentColor" strokeWidth="1.4" />
+      <rect x="11" y="11" width="12" height="4" fill="currentColor" />
+    </svg>
+  );
+}
+// indice laterale dei capitoli: importo e avanzamento del SAL scelto; clic = va al capitolo
+function IndiceCapitoli({ alb, rs, salK, tot, onVai }) {
+  const voci = [];
+  for (const s of alb) for (const c of s.figli) voci.push({ chiave: s.nome + "/" + c.nome, nome: c.nome, tot: c.tot, sup: alb.length > 1 ? s.nome : null });
+  const ese = {};
+  if (salK != null) for (const r of rs) { const k = r.supcat + "/" + r.cat; ese[k] = (ese[k] ?? 0) + (r.salI[salK] ?? 0); }
+  const eseTot = salK != null ? rs.reduce((a, r) => a + (r.salI[salK] ?? 0), 0) : 0;
+  let supPrec = null;
+  return (
+    <nav className="indice" aria-label="Capitoli">
+      <p className="indice-tit">Capitoli</p>
+      <div className="indice-lista">
+        {voci.map((v) => {
+          const pc = salK != null && v.tot > 0 ? Math.min(100, (100 * (ese[v.chiave] ?? 0)) / v.tot) : null;
+          const testaSup = v.sup && v.sup !== supPrec ? (supPrec = v.sup) : null;
+          return (
+            <React.Fragment key={v.chiave}>
+              {testaSup && <span className="indice-sup">{testaSup}</span>}
+              <button className={"indice-voce" + (v.tot ? "" : " vuota")} onClick={() => onVai(v.chiave)}>
+                <span className="iv-nome">{v.nome}</span>
+                <span className="iv-tot">{v.tot ? fmt(v.tot, 0) : "—"}</span>
+                {pc != null && <span className="iv-bar"><span style={{ width: pc + "%" }} className={(ese[v.chiave] ?? 0) > v.tot + 0.005 ? "oltre" : ""} /></span>}
+              </button>
+            </React.Fragment>
+          );
+        })}
+      </div>
+      <div className="indice-tot">
+        <span className="lbl">Totale lavori</span>
+        <span className="it-num">€ {fmt(tot)}</span>
+        {salK != null && <span className="it-sal">eseguito al SAL {String(salK + 1).padStart(2, "0")} · {tot ? fmt((100 * eseTot) / tot, 0) : 0}%</span>}
+      </div>
+    </nav>
+  );
+}
+
 function Riepilogo({ righe, sal }) {
   const tot = r2(righe.reduce((a, r) => a + r.tot, 0));
   const ese = r2(righe.reduce((a, r) => a + (r.ese ?? 0), 0));
@@ -1166,6 +1211,11 @@ function App() {
     if (!modifica) setModifica(true);
     toast("Voce " + r.n + " aggiornata con " + campi.tariffa);
   };
+  const vaiACapitolo = (chiave) => {
+    const k = chiave;
+    setChiusi((x) => { const y = new Set(x); y.delete(k); y.delete(k.split("/")[0]); return y; });
+    setTimeout(() => document.getElementById("cap-" + k.replace(/[^A-Za-z0-9]+/g, "-"))?.scrollIntoView({ behavior: "smooth", block: "start" }), 30);
+  };
   const vociPrima = useCallback((i) => rs.slice(0, i), [rs]);
   const ctx = c ? { modifica, est, c, applica, aperte, chiusi, toggleChiuso, clicVoce, apriVoce, attiva, nomi, vociPrima, nuovaVoce, mostraDwg, disegni: c.disegni ?? [], liste, avviaRicollega, ricollega, drag, iniziaDrag, cercando: !!cerca.trim(), salVista: salK, editor, toggleEditor } : null;
   const lavoro = pyStato || dwgStato;
@@ -1181,7 +1231,7 @@ function App() {
   return (
     <div className={"app vista-" + vista + (LOCALE ? "" : " con-cmd")}>
       <header className="testata">
-        <div className="marchio"><span className="logo-q" aria-hidden="true" />Computi<span className="piu">+DWG</span></div>
+        <div className="marchio"><Marchio /><span>Computo<span className="piu">Tecnico</span></span></div>
         {LOCALE ? (
           <>
             <span className="file-locale" title={fileNome ? "File progetto: " + fileNome : "Progetto non ancora salvato su file"}>
@@ -1237,7 +1287,9 @@ function App() {
               <button className="btn pieno" onClick={nuovoComputo}>Nuovo computo</button>
             </div>
           ) : (
-            <>
+            <div className="area-computo">
+              {tab === "computo" && <IndiceCapitoli alb={alb} rs={rs} salK={salK} tot={tot} onVai={vaiACapitolo} />}
+              <div className="contenuto-computo">
               <div className="testa">
                 <div className="t-sx">
                   <div className="eyebrow">{c.titolo_lavori || "COMPUTO METRICO" + (est ? " ESTIMATIVO" : "")}{c.codice_pratica || doc?.codice_pratica ? " · " + (c.codice_pratica || doc.codice_pratica) : ""}</div>
@@ -1312,7 +1364,8 @@ function App() {
               <datalist id="dl-cat">{nomi.cat.map((x) => <option key={x} value={x} />)}</datalist>
               <datalist id="dl-sub">{nomi.sub.map((x) => <option key={x} value={x} />)}</datalist>
               <datalist id="dl-imp">{nomi.imp.map((x) => <option key={x} value={x} />)}</datalist>
-            </>
+              </div>
+            </div>
           )}
         </main>
         {vista === "entrambi" && (
