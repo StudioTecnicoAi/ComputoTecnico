@@ -40,3 +40,14 @@ La lettura dei file DWG usa [libredwg-web](https://github.com/mlightcad/libredwg
 
 I prezzari commerciali (per esempio DEI) sono protetti da diritti d'autore: non vanno inseriti nel
 repository né distribuiti con il programma.
+
+## Componenti di terze parti
+
+| Componente | Uso | Licenza |
+|---|---|---|
+| React | interfaccia | MIT |
+| @mlightcad/libredwg-web | lettura DWG | GPL-3.0 |
+| ExcelJS | export e lettura Excel | MIT |
+| jsPDF, jspdf-autotable | export PDF | MIT |
+| pdf.js (pdfjs-dist) | anteprima di stampa | Apache-2.0 |
+| IBM Plex Sans, Barlow Semi Condensed | caratteri del PDF (`app/font`) | SIL Open Font License 1.1 |

@@ -1,6 +1,7 @@
 // Assistente: chat con Claude che legge e modifica il computo attraverso funzioni della pagina
 import React, { useEffect, useRef, useState } from "react";
 import * as K from "./calc.js";
+import { SCHEMA_ASPETTO, aspettoDi, unisciAspetto } from "./esporta/modello.js";
 import { PREZZARI, caricaPrezzario, cerca as cercaPz, descrizioneCompleta, voceDaPrezzario } from "./prezzario.jsx";
 
 const REGOLE = `Sei l'assistente di uno studio tecnico italiano dentro un editor di computi metrici estimativi.
@@ -220,6 +221,19 @@ function strumenti(getC, setC, avviso, sorgente, prezzari) {
         const y = azione === "rinomina" ? K.rinominaInLista(c, tipo, String(nome), String(nuovo_nome ?? "")) : K.aggiungiALista(c, tipo, String(nome));
         setC(y);
         return "ok: " + K.lista(y, tipo).join(", ");
+      },
+    },
+    {
+      name: "imposta_aspetto", description: "Cambia l'aspetto del documento esportato (PDF ed Excel): colori, caratteri, corpo del testo, margini, orientamento, testi di intestazione e piè di pagina, sezioni da stampare. Passa solo i campi da cambiare. Il logo lo carica l'utente dall'Anteprima.",
+      inputSchema: SCHEMA_ASPETTO,
+      execute: (inp) => {
+        const c = getC();
+        avviso("Cambio l'aspetto del documento…");
+        const nuovo = unisciAspetto(aspettoDi(c), inp);
+        const y = { ...c, aspetto: { ...(c.aspetto ?? {}), ...Object.fromEntries(Object.keys(inp).concat(inp.modello ? ["colore_titoli", "colore_fasce", "colore_righe"] : []).map((k) => [k, nuovo[k]])) } };
+        setC(y);
+        const { logo, ...resto } = aspettoDi(y);
+        return { ok: true, aspetto: { ...resto, logo: logo ? "presente" : "nessuno" } };
       },
     },
   ];

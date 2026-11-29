@@ -4,6 +4,7 @@ import * as K from "./calc.js";
 import { PannelloDisegno, fattoreIniziale, grezzoDa } from "./disegno.jsx";
 import * as LOC from "./locale.js";
 import { Assistente } from "./assistente.jsx";
+import { Anteprima, caricaLib } from "./anteprima.jsx";
 import { PannelloPrezzario, PREZZARI } from "./prezzario.jsx";
 
 // da dove arrivano i dati dei prezzari: file pubblicati accanto alla pagina, archivio personale (prezzari privati) o file locale
@@ -842,44 +843,30 @@ function App() {
     } finally { setSalvo(false); }
   };
 
-  // ---- export / import con il generatore Python (stesso dell'Editor computi)
-  const [py, pyStato] = useWorker(LOCALE ? LOC.creaWorkerPy : "py/worker.js");
-  const PYL = { avvio: "Preparo il generatore (solo la prima volta, circa 15 s)…", pacchetti: "Preparo il generatore (solo la prima volta, circa 15 s)…", genero: "Genero il file…", leggo: "Leggo l'Excel…" };
-  const cacheGen = useRef(null);
-  const esporta = async (tipo) => {
-    if (!c || pyStato) return;
+  // ---- export: anteprima di stampa con PDF ed Excel generati nel browser
+  const [anteprima, setAnteprima] = useState(null); // "pdf" | "excel"
+  const scarica = async (nome, blob) => {
     const dl = LOCALE ? { save: async ({ filename, data }) => LOC.scarica(filename, data) } : await window.claude?.use("downloads").catch(() => null);
-    if (tipo === "json") {
-      if (!dl) { toast("Download non disponibile qui."); return; }
-      const n = (c.nome_file || doc?.nome || "computo") + ".json";
-      try { await dl.save({ filename: n, data: JSON.stringify(c, null, 2) }); toast("Salvato " + n); } catch (e) { toast(e?.code === "declined" ? "Download annullato" : "Download non riuscito"); }
-      return;
-    }
-    const js = JSON.stringify(K.perGeneratore(c));
-    let r = cacheGen.current?.js === js ? cacheGen.current.r : null;
-    if (!r) {
-      r = await py({ json: js }, [], PYL);
-      if (!r.ok) { toast("Export non riuscito: " + r.errore); return; }
-      cacheGen.current = { js, r };
-    }
-    if (!dl) { toast("Download non disponibile in questa vista."); return; }
-    try {
-      if (tipo === "pdf") { await dl.save({ filename: r.nome + ".pdf", data: new Blob([r.pdf]) }); toast("Salvato " + r.nome + ".pdf"); return; }
-      try { await dl.save({ filename: r.nome + ".xlsm", data: new Blob([r.xlsm]) }); toast("Salvato " + r.nome + ".xlsm"); }
-      catch (e) {
-        if (!["rejected_extension", "extension_not_enabled", "bad_request", "unavailable", undefined].includes(e?.code)) throw e;
-        await dl.save({ filename: r.nome + ".xlsm.zip", data: new Blob([r.zip]) });
-        toast("Salvato " + r.nome + ".xlsm.zip: estrai lo zip per avere l'Excel con le macro");
-      }
-    } catch (e) { toast(e?.code === "declined" ? "Download annullato" : "Download non riuscito (" + (e?.code || e?.message || "errore") + ")"); }
+    if (!dl) { toast("Download non disponibile in questa vista."); return false; }
+    try { await dl.save({ filename: nome, data: blob }); toast("Salvato " + nome); return true; }
+    catch (e) { toast(e?.code === "declined" ? "Download annullato" : "Download non riuscito (" + (e?.code || e?.message || "errore") + ")"); return false; }
   };
+  const esporta = async (tipo) => {
+    if (!c) return;
+    if (tipo === "json") { await scarica((c.nome_file || doc?.nome || "computo") + ".json", new Blob([JSON.stringify(c, null, 2)], { type: "application/json" })); return; }
+    setAnteprima(tipo);
+  };
+  const [leggoXls, setLeggoXls] = useState(null);
   const apriComputo = async (file, handle) => {
     if (!file) return;
     if (LOCALE) { handleRef.current = /\.json$/i.test(file.name) ? handle ?? null : null; setFileNome(/\.json$/i.test(file.name) ? file.name : null); setAttiva(null); setAperte(new Set()); }
     if (/\.xls[xm]$/i.test(file.name)) {
-      const r = await py({ importa: new Uint8Array(await file.arrayBuffer()), nome: file.name.replace(/\.xls[xm]$/i, "") }, [], PYL);
-      if (!r.ok) { toast("Non riesco a leggere l'Excel: " + r.errore); return; }
-      const v = JSON.parse(r.json);
+      let v;
+      setLeggoXls("Leggo l'Excel…");
+      try { v = await (await caricaLib()).leggiExcel(await file.arrayBuffer()); }
+      catch (e) { toast("Non riesco a leggere l'Excel: " + (e?.message || e)); return; }
+      finally { setLeggoXls(null); }
+      const r = { json: JSON.stringify(v) };
       ultimo.current = "";
       setLocale({ id: "locale", nome: v.intestazione?.oggetto || file.name, json: r.json, aggiornato: new Date().toISOString() });
       setModifica(true);
@@ -1218,7 +1205,7 @@ function App() {
   };
   const vociPrima = useCallback((i) => rs.slice(0, i), [rs]);
   const ctx = c ? { modifica, est, c, applica, aperte, chiusi, toggleChiuso, clicVoce, apriVoce, attiva, nomi, vociPrima, nuovaVoce, mostraDwg, disegni: c.disegni ?? [], liste, avviaRicollega, ricollega, drag, iniziaDrag, cercando: !!cerca.trim(), salVista: salK, editor, toggleEditor } : null;
-  const lavoro = pyStato || dwgStato;
+  const lavoro = leggoXls || dwgStato;
   const daSalvare = LOCALE ? sporco || !fileNome : sporco || doc?.id === "locale";
   // salvataggio automatico: online sui computi già in archivio, in locale sul file già salvato una volta
   const puoAuto = LOCALE ? !!handleRef.current : !!doc && doc.id !== "locale" && !!dbRef.current;
@@ -1329,8 +1316,8 @@ function App() {
                 <button className={"btn" + (daSalvare ? " pieno" : "")} onClick={() => salva()} disabled={salvo || !daSalvare} title="Salva (Ctrl+S)">{salvo ? "Salvo…" : daSalvare ? "Salva" : "Salvato"}</button>
                 <span className="export">
                   <span className="lbl">Esporta</span>
-                  <button className="btn" onClick={() => esporta("xlsm")} disabled={!!lavoro}>Excel</button>
-                  <button className="btn" onClick={() => esporta("pdf")} disabled={!!lavoro}>PDF</button>
+                  <button className="btn" onClick={() => esporta("excel")}>Excel</button>
+                  <button className="btn" onClick={() => esporta("pdf")}>PDF</button>
                   <button className="btn" onClick={() => esporta("json")}>JSON</button>
                 </span>
               </div>
@@ -1390,6 +1377,7 @@ function App() {
       </div>
       {!LOCALE && c && <Assistente c={c} voceAttiva={voceAttiva} getC={getC} setC={setC} docId={doc?.id} sorgente={sorgentePrezzari} prezzari={prezzari} />}
       {drag?.x != null && <div className="fantasma" style={{ left: drag.x + 12, top: drag.y + 8 }}>{drag.etichetta}</div>}
+      {anteprima && c && <Anteprima c={c} applica={applica} chiudi={() => setAnteprima(null)} formatoIniziale={anteprima} scarica={scarica} toast={toast} />}
       {(msg || lavoro) && (
         <div className={"toast" + (lavoro ? " lavoro" : "")} role="status">
           {lavoro && <span className="spin" aria-hidden="true" />}

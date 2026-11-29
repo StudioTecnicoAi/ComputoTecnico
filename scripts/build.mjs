@@ -1,8 +1,8 @@
 // Costruisce la versione web dell'app in dist/ (pagina, lettore DWG in WebAssembly)
 import { build } from "esbuild";
-import { mkdirSync, copyFileSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, copyFileSync, readFileSync, writeFileSync, readdirSync } from "node:fs";
 
-mkdirSync("dist/dwg", { recursive: true });
+for (const d of ["dist/dwg", "dist/lib", "dist/font"]) mkdirSync(d, { recursive: true });
 
 await build({
   entryPoints: ["app/src/app.jsx"], bundle: true, format: "iife", minify: true, jsx: "automatic",
@@ -12,6 +12,14 @@ await build({
   entryPoints: ["app/src/dwgworker.js"], bundle: true, format: "esm", platform: "browser", minify: true,
   external: ["node:*"], outfile: "dist/dwg/worker.js", logLevel: "warning",
 });
+// export PDF/Excel e anteprima: pacchetto a parte, caricato solo quando serve
+await build({
+  entryPoints: ["app/src/esporta/index.js"], bundle: true, format: "iife", platform: "browser", minify: true,
+  define: { "process.env.NODE_ENV": '"production"', global: "globalThis" }, outfile: "dist/lib/esporta.js", logLevel: "warning",
+  supported: { "top-level-await": true },
+});
+copyFileSync("node_modules/pdfjs-dist/build/pdf.worker.min.mjs", "dist/lib/pdf.worker.min.mjs");
+for (const f of readdirSync("app/font")) copyFileSync("app/font/" + f, "dist/font/" + f);
 const wasm = "node_modules/@mlightcad/libredwg-web/wasm/libredwg-web.wasm";
 copyFileSync(wasm, "dist/dwg/libredwg-web.wasm");
 
