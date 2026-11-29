@@ -16,11 +16,22 @@ await build({
 await build({
   entryPoints: ["app/src/esporta/index.js"], bundle: true, format: "iife", platform: "browser", minify: true,
   define: { "process.env.NODE_ENV": '"production"', global: "globalThis" }, outfile: "dist/lib/esporta.js", logLevel: "warning",
-  supported: { "top-level-await": true },
+  supported: { "top-level-await": true }, external: ["fs", "path", "crypto"],
 });
+copyFileSync("node_modules/sql.js/dist/sql-wasm.wasm", "dist/lib/sql-wasm.wasm");
 // il carattere ESC grezzo (in una stringa) diventa la sequenza \x1b: stesso significato, file di solo testo
 writeFileSync("dist/lib/pdf.worker.min.mjs", readFileSync("node_modules/pdfjs-dist/build/pdf.worker.min.mjs", "utf8").replaceAll("\x1b", "\\x1b"));
-for (const f of readdirSync("app/font")) copyFileSync("app/font/" + f, "dist/font/" + f);
+for (const f of readdirSync("app/font")) if (/\.(ttf|txt)$/.test(f)) copyFileSync("app/font/" + f, "dist/font/" + f);
+mkdirSync("dist/font/ui", { recursive: true });
+for (const f of readdirSync("app/font/ui")) copyFileSync("app/font/ui/" + f, "dist/font/ui/" + f);
+// caratteri dell'interfaccia inclusi nell'app: funziona anche senza internet e non chiama servizi esterni
+const ff = (fam, file, peso, stile = "normal") => `@font-face{font-family:"${fam}";src:url("font/${file}");font-weight:${peso};font-style:${stile};font-display:swap}`;
+const fontCss = [
+  ff("IBM Plex Sans", "ui/IBMPlexSans-Regular.woff2", 400), ff("IBM Plex Sans", "ui/IBMPlexSans-Italic.woff2", 400, "italic"),
+  ff("IBM Plex Sans", "ui/IBMPlexSans-Medium.woff2", 500), ff("IBM Plex Sans", "ui/IBMPlexSans-SemiBold.woff2", 600), ff("IBM Plex Sans", "IBMPlexSans-Bold.ttf", 700),
+  ff("IBM Plex Mono", "ui/IBMPlexMono-Regular.woff2", 400), ff("IBM Plex Mono", "ui/IBMPlexMono-Medium.woff2", 500), ff("IBM Plex Mono", "ui/IBMPlexMono-SemiBold.woff2", "600 700"),
+  ff("Barlow Semi Condensed", "BarlowSemiCondensed-Regular.ttf", 400), ff("Barlow Semi Condensed", "BarlowSemiCondensed-SemiBold.ttf", "500 600"), ff("Barlow Semi Condensed", "BarlowSemiCondensed-Bold.ttf", 700),
+].join("\n");
 const wasm = "node_modules/@mlightcad/libredwg-web/wasm/libredwg-web.wasm";
 copyFileSync(wasm, "dist/dwg/libredwg-web.wasm");
 
@@ -29,9 +40,7 @@ const js = readFileSync("dist/app.js", "utf8").replaceAll("</script", "<\\/scrip
 writeFileSync("dist/index.html", `<!doctype html>
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ComputoTecnico</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
-<style>${css}</style></head><body>
+<style>${fontCss}\n${css}</style></head><body>
 <div id="root"></div>
 <script>${js}</script>
 </body></html>

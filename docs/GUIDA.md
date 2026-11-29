@@ -1,0 +1,155 @@
+# Guida di ComputoTecnico
+
+ComputoTecnico è un programma gratuito per fare **computi metrici estimativi**, prendendo le misure
+direttamente dai **disegni DWG e DXF**, con i **prezzari** che scegli tu e, se vuoi, con l'aiuto
+della **tua AI** (Claude o un'altra app compatibile).
+
+Tutto resta sul tuo computer: computi, disegni e prezzari non vengono inviati a nessuno.
+
+---
+
+## 1. Installazione
+
+Scarica l'ultima versione dalla pagina
+[Releases](https://github.com/StudioTecnicoAi/ComputoTecnico/releases/latest).
+
+### Windows
+
+1. Scarica `ComputoTecnico-…-win-x64.exe` e aprilo.
+2. Windows potrebbe mostrare **«Windows ha protetto il PC»**: il programma non è ancora firmato con
+   un certificato a pagamento. Fai clic su **Ulteriori informazioni › Esegui comunque**.
+3. Segui l'installazione: puoi scegliere la cartella. Alla fine trovi ComputoTecnico nel menu Start
+   e sul desktop.
+
+### Mac
+
+1. Scarica il file `.dmg` adatto al tuo Mac:
+   - `…-mac-arm64.dmg` per i Mac con chip Apple (M1, M2, M3, M4…);
+   - `…-mac-x64.dmg` per i Mac con processore Intel.
+
+   Non sai quale hai? Menu  › Informazioni su questo Mac: alla voce «Chip» o «Processore».
+2. Apri il `.dmg` e trascina **ComputoTecnico** nella cartella **Applicazioni**.
+3. La prima volta macOS dice che lo sviluppatore non è identificato. Apri **Impostazioni di Sistema ›
+   Privacy e sicurezza**, scorri in basso e fai clic su **Apri comunque** accanto a ComputoTecnico.
+   (Sulle versioni meno recenti: tasto destro sull'app › Apri › Apri.)
+4. Se macOS dice che l'app «è danneggiata», apri il Terminale e scrivi:
+
+   ```bash
+   xattr -cr /Applications/ComputoTecnico.app
+   ```
+
+   poi riapri l'app. Succede solo con app scaricate e non firmate; non è un problema del file.
+
+### Linux
+
+Scarica il file `.AppImage`, rendilo eseguibile (tasto destro › Proprietà › Permessi, oppure
+`chmod +x ComputoTecnico-*.AppImage`) e aprilo.
+
+---
+
+## 2. Il primo computo
+
+1. **Nuovo** crea un computo vuoto con le categorie più usate (impianto di cantiere, scavi,
+   murature, …). Le modifichi da **Modifica › Categorie e imprese**.
+2. **Dati computo**: oggetto, committente, comune, data, tecnico. Vanno in copertina e nelle
+   intestazioni.
+3. Attiva **Modifica** e usa **+ Nuova voce**. Clic su una voce per aprire le righe di misura
+   (par.ug., lung., larg., H/peso). Nelle celle puoi scrivere anche espressioni come `2,5+3,40`.
+4. **Salva** (la prima volta chiede dove): il computo è un file `.computo.json` che puoi copiare,
+   mettere in una cartella condivisa o mandare a un collega.
+
+Se il programma si chiude prima del salvataggio, alla riapertura ti propone di **riprendere** il
+lavoro non salvato.
+
+## 3. Misure dal disegno
+
+1. Pannello di destra › **Disegno › Apri DWG / DXF** (AutoCAD 2000 – 2018 e successivi).
+2. Clic su una voce del computo per renderla **attiva**.
+3. Scegli lo strumento (**Lunghezza**, **Area**, **Conteggio**) e seleziona le entità sul disegno, oppure
+   disegna a mano. Le misure diventano righe della voce attiva, collegate al disegno.
+4. Se il disegno cambia, riaprilo: le righe collegate si ricalcolano e quelle i cui elementi non
+   esistono più vengono segnalate.
+
+Se il disegno non è in scala, usa **Calibra scala** su una quota nota.
+
+## 4. Prezzari
+
+Nessun prezzario è incluso: ognuno importa i propri.
+
+1. Pannello di destra › **Prezzario › Importa un prezzario…** (o il pulsante **Prezzari…**).
+2. Scegli il file:
+   - **Excel o CSV** con codice, descrizione, unità di misura e prezzo: ComputoTecnico propone le
+     colonne e ti fa vedere un'anteprima, tu confermi o correggi;
+   - **XML DEI** (i file `…_voci.xml`);
+   - **database SQLite** `.db` con tabelle `prezzario`, `nodo`, `voce`;
+   - **JSON** di un prezzario esportato da un'altra installazione di ComputoTecnico.
+3. Cerca per parole (es. «massetto sabbia cemento»), clic su una voce per leggerla tutta e
+   **Aggiungi** (o trascinala nel computo).
+
+I prezzari importati restano nella cartella dati del programma (menu **Aiuto › Apri la cartella dei
+dati**). I prezzari commerciali sono protetti da diritti d'autore: usali secondo la tua licenza e non
+condividerli.
+
+## 5. Stampare: PDF ed Excel
+
+**Esporta › PDF** o **Excel** apre l'**Anteprima di stampa**: vedi le pagine vere prima di salvare.
+
+Con **Aspetto** a sinistra scegli:
+
+- **colori** (cinque combinazioni pronte o i tuoi), righe alternate;
+- **caratteri** del PDF e dell'Excel e dimensione del testo; puoi caricare un tuo carattere `.ttf`;
+- **pagina** verticale od orizzontale e margini;
+- **logo** (PNG o JPG), **intestazione** e **piè di pagina**;
+- **cosa stampare**: copertina, righe di misura, riepilogo, quadro per impresa, SAL.
+
+L'aspetto resta salvato nel computo. **Usa come predefinito** lo applica anche ai computi che non
+ne hanno uno proprio.
+
+Nell'Excel quantità, importi e totali sono **formule**. Il file Excel si può riaprire in
+ComputoTecnico (**Apri…**) senza perdere nulla.
+
+## 6. Collegare la tua AI
+
+ComputoTecnico non contiene un'intelligenza artificiale e non manda i tuoi dati a nessuno. Se usi già
+un'AI sul computer, puoi collegarla: legge il computo aperto e lo modifica con gli stessi comandi
+che useresti tu (aggiungere voci e misure, cercare nei prezzari, cambiare l'aspetto della stampa…).
+Le modifiche si vedono subito e si annullano con **Ctrl+Z** (⌘Z sul Mac). Il salvataggio resta a te.
+
+### Con Claude Desktop
+
+1. Installa Claude Desktop da [claude.ai/download](https://claude.ai/download) e accedi.
+2. In ComputoTecnico premi **Collega AI › Configura Claude Desktop**.
+3. Chiudi del tutto Claude Desktop (non solo la finestra: icona vicino all'orologio › Esci, oppure
+   sul Mac menu Claude › Esci) e riaprilo.
+4. Con un computo aperto in ComputoTecnico, chiedi per esempio:
+   - «Leggi il computo aperto in ComputoTecnico e dimmi quali voci non hanno prezzo»
+   - «Aggiungi il massetto di 6 cm per 120 m² nei SOTTOFONDI E MASSETTI, cercandolo nel prezzario»
+   - «Metti l'intestazione dello studio e usa la combinazione di colori bordeaux per la stampa»
+
+La prima volta Claude chiede il permesso di usare gli strumenti di ComputoTecnico.
+
+### Con altre app (Cursor, VS Code, LM Studio, …)
+
+In **Collega AI** trovi la configurazione da copiare (comando, argomenti e variabili) per qualsiasi
+app che supporta i server MCP locali.
+
+Se reinstalli ComputoTecnico in un'altra cartella, ripeti la configurazione.
+
+---
+
+## Problemi frequenti
+
+**L'AI dice che ComputoTecnico non è aperto.** Avvia ComputoTecnico e apri un computo, poi ripeti la
+richiesta.
+
+**Claude non vede gli strumenti di ComputoTecnico.** Controlla di aver chiuso del tutto Claude Desktop
+dopo la configurazione. In Claude: Impostazioni › Sviluppatore deve comparire «computotecnico».
+
+**Un DWG non si apre.** Prova a salvarlo da CAD in una versione precedente (es. AutoCAD 2013) o in
+DXF.
+
+**Dove sono i miei dati?** I computi sono i file `.computo.json` che salvi tu. Prezzari e impostazioni
+sono nella cartella dati (menu **Aiuto › Apri la cartella dei dati**).
+
+Per segnalare un problema o proporre un miglioramento:
+[github.com/StudioTecnicoAi/ComputoTecnico/issues](https://github.com/StudioTecnicoAi/ComputoTecnico/issues).

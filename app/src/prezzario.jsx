@@ -1,11 +1,9 @@
-// Prezzari di riferimento (Regione Veneto, Provincia Autonoma di Trento): consultazione, ricerca e inserimento nel computo
+// Prezzari di riferimento importati dall'utente: consultazione, ricerca e inserimento nel computo
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { fmt } from "./calc.js";
 
-export const PREZZARI = [
-  { id: "veneto-2026", nome: "Regione Veneto 2026" },
-  { id: "trento-2026", nome: "Provincia di Trento 2026" },
-];
+// nessun prezzario incluso: ognuno importa i propri (finestra Prezzari)
+export const PREZZARI = [];
 const TIPI = [["lavorazione", "Lavorazioni"], ["materiale", "Materiali"], ["nolo", "Noli"], ["manodopera", "Manodopera"], ["sicurezza", "Sicurezza"], ["altro", "Altro"]];
 
 const corto = (c) => String(c).replace(/^(VEN26-|DEI-)/, "");
@@ -117,9 +115,19 @@ function RigaVoce({ p, v, liv = 0, sel, scegli, iniziaDrag, conCap }) {
   );
 }
 
-export function PannelloPrezzario({ prezzari = PREZZARI, sorgente, voceAttiva, catScelta, liste, aggiungi, applicaAttiva, iniziaDrag }) {
-  const [pidS, setPid] = useState(() => { try { return localStorage.getItem("cdwg-prezzario") || PREZZARI[0].id; } catch { return PREZZARI[0].id; } });
-  const pid = prezzari.some((x) => x.id === pidS) ? pidS : PREZZARI[0].id;
+export function PannelloPrezzario(props) {
+  if (!props.prezzari?.length) return (
+    <section className="pannello-pz pz-vuoto" aria-label="Prezzario">
+      <p><b>Nessun prezzario ancora.</b></p>
+      <p className="aiuto">Importa il prezzario della tua regione o il DEI (Excel, CSV, XML o database): lo consulti qui accanto al computo e ne copi le voci con un clic o trascinandole.</p>
+      {props.onGestisci && <button className="btn pieno" onClick={props.onGestisci}>Importa un prezzario…</button>}
+    </section>
+  );
+  return <PannelloPrezzarioPieno {...props} />;
+}
+function PannelloPrezzarioPieno({ prezzari, sorgente, voceAttiva, catScelta, liste, aggiungi, applicaAttiva, iniziaDrag, onGestisci }) {
+  const [pidS, setPid] = useState(() => { try { return localStorage.getItem("cdwg-prezzario") || prezzari[0].id; } catch { return prezzari[0].id; } });
+  const pid = prezzari.some((x) => x.id === pidS) ? pidS : prezzari[0].id;
   const [p, setP] = useState(null);
   const [errore, setErrore] = useState(null);
   const [q, setQ] = useState("");
@@ -153,6 +161,7 @@ export function PannelloPrezzario({ prezzari = PREZZARI, sorgente, voceAttiva, c
           <option value="">Tutti i tipi</option>
           {TIPI.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
         </select>
+        {onGestisci && <button className="btn" onClick={onGestisci} title="Importa o elimina prezzari">Prezzari…</button>}
       </div>
       {p?.note && <p className="pz-nota">{p.note}</p>}
       <div className="pz-corpo">

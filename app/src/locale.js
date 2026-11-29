@@ -37,7 +37,16 @@ export async function creaWorkerPy() {
   w.postMessage({ init: files });
   return w;
 }
-export function scarica(filename, data) {
+// nell'app desktop file e finestre di dialogo passano da Electron (window.ctDesktop, vedi desktop/preload.cjs)
+const D = () => (typeof window !== "undefined" ? window.ctDesktop : null);
+
+export async function scarica(filename, data) {
+  if (D()) {
+    const buf = data instanceof Blob ? await data.arrayBuffer() : typeof data === "string" ? new TextEncoder().encode(data) : data;
+    const r = await D().salvaCopia(filename, buf);
+    if (!r?.ok) throw Object.assign(new Error("annullato"), { code: "declined" });
+    return r;
+  }
   const blob = data instanceof Blob ? data : new Blob([data], { type: "application/octet-stream" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -69,6 +78,10 @@ export async function bozzaScrivi(v) {
 }
 // salva su file: con «Salva» riscrive lo stesso file se il browser lo consente (Chrome/Edge)
 export async function salvaSuFile(nome, testo, handle, conNome) {
+  if (D()) {
+    const r = await D().salvaComputo({ nome, testo, percorso: conNome ? null : handle || null });
+    return r?.ok ? { ok: true, handle: r.percorso, nome: r.nome } : { ok: false, annullato: true };
+  }
   if (window.showSaveFilePicker) {
     try {
       let h = !conNome && handle;
@@ -85,6 +98,11 @@ export async function salvaSuFile(nome, testo, handle, conNome) {
   return { ok: true, handle: null, nome, scaricato: true };
 }
 export async function apriConPicker() {
+  if (D()) {
+    const r = await D().apriComputo();
+    if (!r?.ok) return { annullato: true };
+    return { file: new File([r.dati], r.nome), handle: /\.json$/i.test(r.nome) ? r.percorso : null };
+  }
   if (!window.showOpenFilePicker) return null;
   try {
     const [h] = await window.showOpenFilePicker({ types: [{ description: "Computo", accept: { "application/json": [".json"], "application/vnd.ms-excel.sheet.macroEnabled.12": [".xlsm"], "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"] } }] });

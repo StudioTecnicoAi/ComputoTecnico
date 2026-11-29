@@ -5,3 +5,4 @@ dist/
 # dati personali e prezzari con licenza: mai nel repository
 prezzari/
 *.computo.json
+release/

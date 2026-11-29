@@ -1,0 +1,34 @@
+// Ponte sicuro tra la pagina dell'app e Electron: solo queste funzioni sono visibili alla pagina.
+const { contextBridge, ipcRenderer } = require("electron");
+
+const ascolta = (canale, fn) => {
+  const h = (_e, x) => fn(x);
+  ipcRenderer.on(canale, h);
+  return () => ipcRenderer.removeListener(canale, h);
+};
+
+contextBridge.exposeInMainWorld("ctDesktop", {
+  piattaforma: process.platform,
+  salvaComputo: (x) => ipcRenderer.invoke("salva-computo", x),
+  apriComputo: () => ipcRenderer.invoke("apri-computo"),
+  salvaCopia: (nome, dati) => ipcRenderer.invoke("salva-copia", nome, dati),
+  apriCartella: (p) => ipcRenderer.invoke("apri-cartella", p),
+  prezzari: {
+    elenco: () => ipcRenderer.invoke("prezzari-elenco"),
+    leggi: (id) => ipcRenderer.invoke("prezzari-leggi", id),
+    salva: (d) => ipcRenderer.invoke("prezzari-salva", d),
+    elimina: (id) => ipcRenderer.invoke("prezzari-elimina", id),
+    onCambio: (fn) => ascolta("prezzari-cambio", fn),
+  },
+  mcp: {
+    registra: (strumenti) => ipcRenderer.send("mcp-registra", strumenti),
+    // fn riceve { nome, args } e restituisce (anche in modo asincrono) il testo del risultato
+    onChiamata: (fn) => ascolta("mcp-chiamata", async ({ id, nome, args }) => {
+      try { ipcRenderer.send("mcp-risposta", { id, ok: true, risultato: await fn({ nome, args }) }); }
+      catch (e) { ipcRenderer.send("mcp-risposta", { id, ok: false, errore: String(e?.message || e) }); }
+    }),
+    onAttivita: (fn) => ascolta("mcp-attivita", fn),
+    info: () => ipcRenderer.invoke("mcp-info"),
+    configuraClaude: () => ipcRenderer.invoke("mcp-configura-claude"),
+  },
+});

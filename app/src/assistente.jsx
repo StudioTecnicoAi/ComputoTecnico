@@ -56,7 +56,8 @@ const pulisciRiga = (m, c) => {
 function strumenti(getC, setC, avviso, sorgente, prezzari) {
   const elencoPz = prezzari.map((x) => x.id + " (" + x.nome + ")").join(", ");
   const pz = async (id) => {
-    const pid = prezzari.some((x) => x.id === id) ? id : "veneto-2026";
+    const pid = prezzari.some((x) => x.id === id) ? id : prezzari[0]?.id;
+    if (!pid) throw new Error("nessun prezzario importato: l'utente può importarne uno dalla finestra Prezzari");
     return caricaPrezzario(pid, sorgente);
   };
   const trova = (id) => {
@@ -171,7 +172,7 @@ function strumenti(getC, setC, avviso, sorgente, prezzari) {
       },
     },
     {
-      name: "cerca_prezzario", description: "Cerca voci nel prezzario per parole (tutte devono comparire). prezzario: uno degli id disponibili (predefinito veneto-2026). tipo opzionale: lavorazione, materiale, nolo, manodopera, sicurezza.",
+      name: "cerca_prezzario", description: "Cerca voci nel prezzario per parole (tutte devono comparire). prezzario: uno degli id disponibili (predefinito il primo). tipo opzionale: lavorazione, materiale, nolo, manodopera, sicurezza.",
       inputSchema: { type: "object", properties: { testo: { type: "string" }, prezzario: { type: "string", description: "id del prezzario: " + elencoPz }, tipo: { type: "string" } }, required: ["testo"] },
       execute: async ({ testo, prezzario, tipo }) => {
         avviso("Cerco nel prezzario: " + testo + "…");
@@ -399,4 +400,23 @@ export function Assistente({ c, voceAttiva, getC, setC, docId, sorgente, prezzar
 
 function Stella() {
   return <svg viewBox="0 0 20 20" className="stella" aria-hidden="true"><path d="M10 2.5l1.6 4.6 4.9.1-3.9 2.9 1.4 4.7L10 12l-4 2.8 1.4-4.7-3.9-2.9 4.9-.1z" fill="currentColor" /></svg>;
+}
+
+// ---------- strumenti per le AI esterne collegate via MCP (app desktop) ----------
+// Stessi strumenti dell'assistente interno, più la lettura del computo aperto e delle istruzioni.
+export function strumentiMcp({ getC, setC, avviso, sorgente, prezzari, voceAttiva }) {
+  const senza = (fn) => (inp) => {
+    if (!getC()) throw new Error("in ComputoTecnico non c'è nessun computo aperto: chiedi all'utente di aprirne o crearne uno");
+    return fn(inp);
+  };
+  const base = strumenti(getC, setC, avviso, sorgente, prezzari).map((t) => ({ ...t, execute: senza(t.execute) }));
+  return [
+    {
+      name: "leggi_computo",
+      description: "Legge il computo aperto in ComputoTecnico: intestazione, elenchi, prezzari disponibili, voce selezionata e riassunto di tutte le voci con id, quantità e importi. Chiamalo per primo. Contiene anche le regole di lavoro da seguire.",
+      inputSchema: { type: "object", properties: {} },
+      execute: senza(() => REGOLE + "\n\n" + riassunto(getC(), voceAttiva(), prezzari)),
+    },
+    ...base,
+  ];
 }

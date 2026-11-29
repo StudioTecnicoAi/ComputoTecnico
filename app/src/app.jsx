@@ -3,8 +3,11 @@ import { createRoot } from "react-dom/client";
 import * as K from "./calc.js";
 import { PannelloDisegno, fattoreIniziale, grezzoDa } from "./disegno.jsx";
 import * as LOC from "./locale.js";
-import { Assistente } from "./assistente.jsx";
+import { Assistente, strumentiMcp } from "./assistente.jsx";
 import { Anteprima, caricaLib } from "./anteprima.jsx";
+import { GestionePrezzari } from "./importaPrezzario.jsx";
+import { CollegaAI } from "./collegaAI.jsx";
+import { aPezzi } from "./importa.js";
 import { PannelloPrezzario, PREZZARI } from "./prezzario.jsx";
 
 // da dove arrivano i dati dei prezzari: file pubblicati accanto alla pagina, archivio personale (prezzari privati) o file locale
@@ -16,6 +19,7 @@ async function gunzipB64(b64) {
   return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
 }
 const sorgentePrezzari = async (id, meta) => {
+  if (DESKTOP) return window.ctDesktop.prezzari.leggi(id);
   if (LOCALE) return JSON.parse(new TextDecoder().decode(await LOC.payload("prezzario-" + id)));
   if (PREZZARI.some((x) => x.id === id)) {
     const r = await fetch("prezzari/" + id + ".json");
@@ -38,6 +42,12 @@ const sorgentePrezzari = async (id, meta) => {
 function usePrezzari() {
   const [privati, setPrivati] = useState([]);
   useEffect(() => {
+    if (DESKTOP) {
+      const D = window.ctDesktop.prezzari;
+      const aggiorna = () => D.elenco().then(setPrivati, () => {});
+      aggiorna();
+      return D.onCambio(aggiorna);
+    }
     if (LOCALE) {
       try { const el = document.getElementById("prezzari-privati"); if (el) setPrivati(JSON.parse(el.textContent).map((x) => ({ ...x, nome: x.nome + " (privato)" }))); } catch {}
       return;
@@ -47,18 +57,40 @@ function usePrezzari() {
       const { db, uid } = archivioPriv;
       if (!db || !uid) { t = setTimeout(prova, 500); return; }
       off = db.collection("data/users/" + uid + "/archivio/prezzari").onSnapshot(
-        (snap) => setPrivati(snap.docs.map((d) => ({ id: d.id, nome: (d.data().nome || d.id) + " (privato)" }))),
+        (snap) => setPrivati(snap.docs.map((d) => ({ id: d.id, nome: d.data().nome || d.id, voci: d.data().voci, parti: d.data().parti }))),
         () => {},
       );
     };
     prova();
     return () => { clearTimeout(t); off?.(); };
   }, []);
-  return useMemo(() => [...PREZZARI, ...privati], [privati]);
+  const lista = useMemo(() => [...PREZZARI, ...privati], [privati]);
+  const salva = async (d) => {
+    if (DESKTOP) return window.ctDesktop.prezzari.salva(d);
+    const { db, uid } = archivioPriv;
+    if (!db || !uid) throw new Error("archivio personale non disponibile in questa vista");
+    const base = "data/users/" + uid + "/archivio/";
+    const parti = await aPezzi(d);
+    for (let i = 0; i < parti.length; i++) await db.collection(base + "prezzari_parti").doc(d.id + "-" + String(i).padStart(3, "0")).set({ s: parti[i], i });
+    await db.collection(base + "prezzari").doc(d.id).set({ nome: d.nome, ente: d.ente ?? "", parti: parti.length, voci: d.voci.length, formato: "gzip-base64", caricato: new Date().toISOString() });
+  };
+  const elimina = async (id) => {
+    if (DESKTOP) return window.ctDesktop.prezzari.elimina(id);
+    const { db, uid } = archivioPriv;
+    if (!db || !uid) return;
+    const base = "data/users/" + uid + "/archivio/";
+    const m = privati.find((x) => x.id === id);
+    await db.collection(base + "prezzari").doc(id).delete();
+    for (let i = 0; i < (m?.parti ?? 0); i++) await db.collection(base + "prezzari_parti").doc(id + "-" + String(i).padStart(3, "0")).delete().catch(() => {});
+  };
+  return { lista, salva: LOCALE && !DESKTOP ? null : salva, elimina: LOCALE && !DESKTOP ? null : elimina };
 }
 
 // eslint-disable-next-line no-undef
 const LOCALE = typeof __LOCALE__ !== "undefined" && __LOCALE__;
+// app desktop (Electron): file sul disco, prezzari importati, collegamento MCP
+const DESKTOP = typeof window !== "undefined" && !!window.ctDesktop;
+const FILE = LOCALE || DESKTOP;
 
 const { fmt, CAMPI } = K;
 const ls = {
@@ -68,7 +100,7 @@ const ls = {
 
 // ---------- dati: elenco computi nel db ----------
 function useComputi() {
-  if (LOCALE) return { stato: "locale", lista: [], dbRef: { current: null } };
+  if (FILE) return { stato: "locale", lista: [], dbRef: { current: null } };
   const [stato, setStato] = useState("attesa");
   const [lista, setLista] = useState([]);
   const dbRef = useRef(null);
@@ -808,7 +840,7 @@ function App() {
     } finally { setSalvo(false); }
   };
   useEffect(() => {
-    if (!LOCALE) return;
+    if (!FILE) return;
     let vivo = true;
     LOC.bozzaLeggi().then((b) => {
       if (!vivo) return;
@@ -818,14 +850,14 @@ function App() {
     return () => { vivo = false; };
   }, []);
   useEffect(() => {
-    if (!LOCALE || !c || (bozza && !sporco)) return;
+    if (!FILE || !c || (bozza && !sporco)) return;
     const t = setTimeout(() => LOC.bozzaScrivi({ json: JSON.stringify(c), base: doc?.json, nome: doc?.nome, fileNome, modelli: modelliUsati(c) }), 1200);
     return () => clearTimeout(t);
   }, [c, modelli, fileNome, doc?.json]);
 
   const salva = async (conNome, auto) => {
     if (!c) return false;
-    if (LOCALE) return salvaLocale(conNome === true, auto);
+    if (FILE) return salvaLocale(conNome === true, auto);
     const db = dbRef.current;
     if (!db) { toast("Salvataggio non disponibile qui: usa Esporta JSON."); return false; }
     setSalvo(true);
@@ -846,7 +878,7 @@ function App() {
   // ---- export: anteprima di stampa con PDF ed Excel generati nel browser
   const [anteprima, setAnteprima] = useState(null); // "pdf" | "excel"
   const scarica = async (nome, blob) => {
-    const dl = LOCALE ? { save: async ({ filename, data }) => LOC.scarica(filename, data) } : await window.claude?.use("downloads").catch(() => null);
+    const dl = FILE ? { save: async ({ filename, data }) => LOC.scarica(filename, data) } : await window.claude?.use("downloads").catch(() => null);
     if (!dl) { toast("Download non disponibile in questa vista."); return false; }
     try { await dl.save({ filename: nome, data: blob }); toast("Salvato " + nome); return true; }
     catch (e) { toast(e?.code === "declined" ? "Download annullato" : "Download non riuscito (" + (e?.code || e?.message || "errore") + ")"); return false; }
@@ -859,7 +891,7 @@ function App() {
   const [leggoXls, setLeggoXls] = useState(null);
   const apriComputo = async (file, handle) => {
     if (!file) return;
-    if (LOCALE) { handleRef.current = /\.json$/i.test(file.name) ? handle ?? null : null; setFileNome(/\.json$/i.test(file.name) ? file.name : null); setAttiva(null); setAperte(new Set()); }
+    if (FILE) { setBozza(null); handleRef.current = /\.json$/i.test(file.name) ? handle ?? null : null; setFileNome(/\.json$/i.test(file.name) ? file.name : null); setAttiva(null); setAperte(new Set()); }
     if (/\.xls[xm]$/i.test(file.name)) {
       let v;
       setLeggoXls("Leggo l'Excel…");
@@ -870,8 +902,8 @@ function App() {
       ultimo.current = "";
       setLocale({ id: "locale", nome: v.intestazione?.oggetto || file.name, json: r.json, aggiornato: new Date().toISOString() });
       setModifica(true);
-      if (LOCALE) setModelli({});
-      toast("Aperto " + file.name + " (" + v.voci.length + " voci)" + (LOCALE ? "" : ": con Salva entra nell'elenco"));
+      if (FILE) setModelli({});
+      toast("Aperto " + file.name + " (" + v.voci.length + " voci)" + (FILE ? "" : ": con Salva entra nell'elenco"));
       return;
     }
     try {
@@ -879,16 +911,16 @@ function App() {
       if (!Array.isArray(v.voci)) throw new Error();
       const dati = v._disegni_dati;
       delete v._disegni_dati;
-      if (LOCALE) setModelli(dati ?? {});
+      if (FILE) setModelli(dati ?? {});
       else if (dati) setModelli((x) => ({ ...x, ...dati }));
       ultimo.current = "";
       setLocale({ id: "locale", nome: v.intestazione?.oggetto || file.name, json: JSON.stringify(v), aggiornato: new Date().toISOString() });
-      toast("Aperto " + file.name + (LOCALE ? "" : ": con Salva entra nell'elenco"));
+      toast("Aperto " + file.name + (FILE ? "" : ": con Salva entra nell'elenco"));
     } catch { toast("Il file non è un computo JSON valido (manca l'elenco «voci»)."); }
   };
   const nuovoComputo = () => {
     ultimo.current = "";
-    if (LOCALE) { handleRef.current = null; setFileNome(null); setModelli({}); setAttiva(null); setAperte(new Set()); }
+    if (FILE) { setBozza(null); handleRef.current = null; setFileNome(null); setModelli({}); setAttiva(null); setAperte(new Set()); }
     setLocale({ id: "locale", nome: "Nuovo computo", json: JSON.stringify(VUOTO()), aggiornato: new Date().toISOString() });
     setModifica(true);
   };
@@ -897,7 +929,7 @@ function App() {
   const [dwg, dwgStato] = useWorker(LOCALE ? LOC.creaWorkerDwg : "dwg/worker.js", { type: "module" });
   const DWL = { avvio: "Avvio il lettore DWG (circa 8 MB, solo la prima volta)…", leggo: "Leggo il disegno…" };
   const getAssets = async () => {
-    if (LOCALE) return null;
+    if (FILE) return null;
     if (assetsRef.current !== undefined) return assetsRef.current;
     const a = await window.claude?.use("assets").catch(() => null);
     assetsRef.current = a ?? null;
@@ -1081,11 +1113,30 @@ function App() {
     const rif = voceAttiva && (voceAttiva.cat || "VARIE") === catScelta ? voceAttiva : rs.find((r) => r.cat === catScelta)?.v;
     nuovaVoce({ supcat: rif?.supcat || (liste.sup.length === 1 ? liste.sup[0] : undefined), cat: catScelta, subcat: rif ? rif.subcat || "" : undefined });
   };
-  const prezzari = usePrezzari();
+  const PZ = usePrezzari();
+  const prezzari = PZ.lista;
+  const [gestPz, setGestPz] = useState(false);
+  const [collega, setCollega] = useState(false);
+  const [aiAttiva, setAiAttiva] = useState(false);
+  useEffect(() => (DESKTOP ? window.ctDesktop.mcp.onAttivita(() => setAiAttiva(true)) : undefined), []);
   const cRef = useRef(null);
   cRef.current = c;
   const getC = useCallback(() => cRef.current, []);
   const setC = useCallback((y) => { cRef.current = y; applica(() => y); }, []);
+  // app desktop: le AI collegate via MCP usano gli stessi strumenti dell'assistente, sul computo aperto
+  const voceRef = useRef(null);
+  voceRef.current = voceAttiva;
+  useEffect(() => {
+    if (!DESKTOP) return;
+    const tools = strumentiMcp({ getC, setC, avviso: (t) => toast("AI collegata: " + t), sorgente: sorgentePrezzari, prezzari, voceAttiva: () => voceRef.current });
+    window.ctDesktop.mcp.registra(tools.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })));
+    return window.ctDesktop.mcp.onChiamata(async ({ nome, args }) => {
+      const t = tools.find((x) => x.name === nome);
+      if (!t) throw new Error("strumento sconosciuto: " + nome);
+      const r = await t.execute(args ?? {});
+      return typeof r === "string" ? r : JSON.stringify(r);
+    });
+  }, [prezzari]);
   const [pannello, setPannello] = useState("disegno");
   const corpoRef = useRef(null);
   const [quotaDestra, setQuotaDestra] = useState(() => { const v = Number(ls.get("cdwg-quota")); return v >= 20 && v <= 80 ? v : 53.5; });
@@ -1206,9 +1257,9 @@ function App() {
   const vociPrima = useCallback((i) => rs.slice(0, i), [rs]);
   const ctx = c ? { modifica, est, c, applica, aperte, chiusi, toggleChiuso, clicVoce, apriVoce, attiva, nomi, vociPrima, nuovaVoce, mostraDwg, disegni: c.disegni ?? [], liste, avviaRicollega, ricollega, drag, iniziaDrag, cercando: !!cerca.trim(), salVista: salK, editor, toggleEditor } : null;
   const lavoro = leggoXls || dwgStato;
-  const daSalvare = LOCALE ? sporco || !fileNome : sporco || doc?.id === "locale";
+  const daSalvare = FILE ? sporco || !fileNome : sporco || doc?.id === "locale";
   // salvataggio automatico: online sui computi già in archivio, in locale sul file già salvato una volta
-  const puoAuto = LOCALE ? !!handleRef.current : !!doc && doc.id !== "locale" && !!dbRef.current;
+  const puoAuto = FILE ? !!handleRef.current : !!doc && doc.id !== "locale" && !!dbRef.current;
   useEffect(() => {
     if (!sporco || salvo || !puoAuto || pendente) return;
     const t = setTimeout(() => salva(false, true), 2500);
@@ -1216,18 +1267,19 @@ function App() {
   }, [c, sporco, salvo, puoAuto, pendente]);
 
   return (
-    <div className={"app vista-" + vista + (LOCALE ? "" : " con-cmd")}>
+    <div className={"app vista-" + vista + (FILE ? "" : " con-cmd")}>
       <header className="testata">
         <div className="marchio"><Marchio /><span>Computo<span className="piu">Tecnico</span></span></div>
-        {LOCALE ? (
+        {FILE ? (
           <>
             <span className="file-locale" title={fileNome ? "File progetto: " + fileNome : "Progetto non ancora salvato su file"}>
-              <span className="lbl">Locale</span> {fileNome || "progetto non salvato"}{sporco ? " •" : ""}
+              <span className="lbl">{DESKTOP ? "File" : "Locale"}</span> {fileNome || "computo non salvato"}{sporco ? " •" : ""}
             </span>
             <button className="btn" onClick={() => seSalvato(nuovoComputo)}>Nuovo</button>
             <button className="btn" onClick={() => seSalvato(async () => { const r = await LOC.apriConPicker(); if (r?.file) apriComputo(r.file, r.handle); else if (!r) apriInput.current?.click(); })}>Apri…</button>
             <input ref={apriInput} type="file" hidden accept=".json,.xlsm,.xlsx,application/json" onChange={(e) => { apriComputo(e.target.files?.[0]); e.target.value = ""; }} />
             <button className="btn" onClick={() => salva(true)} disabled={!c || salvo}>Salva con nome…</button>
+            {DESKTOP && <button className="btn btn-ai" onClick={() => setCollega(true)}><span className={"pallino" + (aiAttiva ? " on" : "")} aria-hidden="true" />Collega AI</button>}
           </>
         ) : (
           <>
@@ -1249,9 +1301,9 @@ function App() {
         </div>
       </header>
 
-      {LOCALE && bozza && (
+      {FILE && bozza && (
         <div className="avviso bozza">
-          <span>C'è un lavoro dell'ultima sessione{bozza.fileNome ? " (" + bozza.fileNome + ")" : bozza.nome ? " (" + bozza.nome + ")" : ""} rimasto nel browser.</span>
+          <span>C'è un lavoro dell'ultima sessione{bozza.fileNome ? " (" + bozza.fileNome + ")" : bozza.nome ? " (" + bozza.nome + ")" : ""} {DESKTOP ? " non salvato." : " rimasto nel browser."}</span>
           <button className="btn pieno" onClick={riprendiBozza}>Riprendi</button>
           <button className="btn" onClick={() => setBozza(null)}>Inizia da vuoto</button>
         </div>
@@ -1368,15 +1420,17 @@ function App() {
             <button role="tab" aria-selected={pannello === "disegno"} onClick={() => setPannello("disegno")}>Disegno</button>
             <button role="tab" aria-selected={pannello === "prezzario"} onClick={() => setPannello("prezzario")}>Prezzario</button>
           </div>
-          {pannello === "prezzario" && <PannelloPrezzario prezzari={prezzari} sorgente={sorgentePrezzari} voceAttiva={voceAttiva} catScelta={catScelta} liste={liste} aggiungi={aggiungiDaPrezzario} applicaAttiva={applicaAttiva} iniziaDrag={iniziaDrag} />}
+          {pannello === "prezzario" && <PannelloPrezzario prezzari={prezzari} sorgente={sorgentePrezzari} voceAttiva={voceAttiva} catScelta={catScelta} liste={liste} aggiungi={aggiungiDaPrezzario} applicaAttiva={applicaAttiva} iniziaDrag={iniziaDrag} onGestisci={PZ.salva ? () => setGestPz(true) : null} />}
           <div className="destra-corpo" hidden={pannello !== "disegno"}>
           <PannelloDisegno key={doc?.id ?? "x"} c={c} voce={voceAttiva} modelli={modelli} caricaModello={caricaModello} apriFile={apriDisegno} lavoro={lavoro}
-            setDisegni={setDisegni} inserisci={inserisci} ricollega={ricollega && ricollega.vid === attiva ? { ...ricollega, desc: voceAttiva?.misure?.[ricollega.j]?.desc } : null} ricollegaRiga={ricollegaRiga} annullaRicollega={() => setRicollega(null)} evidReq={evidReq} toast={toast} aggiornaCollegate={aggiornaCollegate} puoAsset={LOCALE || puoAsset} />
+            setDisegni={setDisegni} inserisci={inserisci} ricollega={ricollega && ricollega.vid === attiva ? { ...ricollega, desc: voceAttiva?.misure?.[ricollega.j]?.desc } : null} ricollegaRiga={ricollegaRiga} annullaRicollega={() => setRicollega(null)} evidReq={evidReq} toast={toast} aggiornaCollegate={aggiornaCollegate} puoAsset={FILE || puoAsset} />
           </div>
         </aside>
       </div>
-      {!LOCALE && c && <Assistente c={c} voceAttiva={voceAttiva} getC={getC} setC={setC} docId={doc?.id} sorgente={sorgentePrezzari} prezzari={prezzari} />}
+      {!FILE && c && <Assistente c={c} voceAttiva={voceAttiva} getC={getC} setC={setC} docId={doc?.id} sorgente={sorgentePrezzari} prezzari={prezzari} />}
       {drag?.x != null && <div className="fantasma" style={{ left: drag.x + 12, top: drag.y + 8 }}>{drag.etichetta}</div>}
+      {collega && <CollegaAI chiudi={() => setCollega(false)} toast={toast} />}
+      {gestPz && <GestionePrezzari prezzari={prezzari} salva={PZ.salva} elimina={PZ.elimina} chiudi={() => setGestPz(false)} toast={toast} />}
       {anteprima && c && <Anteprima c={c} applica={applica} chiudi={() => setAnteprima(null)} formatoIniziale={anteprima} scarica={scarica} toast={toast} />}
       {(msg || lavoro) && (
         <div className={"toast" + (lavoro ? " lavoro" : "")} role="status">

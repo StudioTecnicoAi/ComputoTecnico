@@ -1,0 +1,63 @@
+# Costruisce gli installatori di ComputoTecnico per Windows, Mac e Linux.
+# - a ogni push su main: installatori scaricabili dalla pagina dell'esecuzione (Actions › Artifacts)
+# - con un tag vX.Y.Z: crea anche la release pubblica con i file da scaricare
+name: Installatori
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  costruisci:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            cmd: npm run pacchetto:win
+            file: release/*.exe
+          - os: macos-latest
+            cmd: npm run pacchetto:mac
+            file: release/*.dmg
+          - os: ubuntu-latest
+            cmd: npm run pacchetto:linux
+            file: release/*.AppImage
+    runs-on: ${{ matrix.os }}
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: ${{ matrix.cmd }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ComputoTecnico-${{ runner.os }}
+          path: ${{ matrix.file }}
+          if-no-files-found: error
+
+  rilascio:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: costruisci
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: file
+          merge-multiple: true
+      - name: Crea la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" file/* \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "ComputoTecnico ${GITHUB_REF_NAME#v}" \
+            --notes "Installatori di ComputoTecnico ${GITHUB_REF_NAME#v}. Istruzioni: https://github.com/${GITHUB_REPOSITORY}/blob/main/docs/GUIDA.md"

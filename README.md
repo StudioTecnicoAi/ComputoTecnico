@@ -3,8 +3,8 @@
 Editor di **computi metrici estimativi** che legge i **disegni DWG/DXF**: misuri lunghezze, aree e
 conteggi sul disegno e li inserisci nelle voci del computo, collegati al disegno.
 
-> Progetto in sviluppo: questa è la prima versione del codice, portata dal prototipo.
-> Le istruzioni di installazione arriveranno con i primi rilasci per Windows e macOS.
+**[Scarica ComputoTecnico](https://github.com/StudioTecnicoAi/ComputoTecnico/releases/latest)** per
+Windows, Mac e Linux · **[Guida](docs/GUIDA.md)**
 
 ## Cosa fa
 
@@ -13,21 +13,30 @@ conteggi sul disegno e li inserisci nelle voci del computo, collegati al disegno
 - **Disegni DWG e DXF** letti nel computer, senza inviarli a nessun server: selezione di entità,
   layer e blocchi, misure di lunghezza, area e conteggio, calibrazione della scala. Le righe di misura
   restano collegate al disegno e si ricalcolano quando carichi una nuova versione del file.
-- **Prezzari**: ognuno carica i propri prezzari (nessun prezzario è incluso nel programma).
+- **Prezzari**: ognuno importa i propri (Excel, CSV, XML DEI, database SQLite); nessun prezzario è
+  incluso nel programma.
 - **SAL** per voce con quantità progressive e avanzamento per impresa e per capitolo.
-- **Esportazione** in Excel e PDF.
-- **AI**: un server MCP (in sviluppo) permetterà di collegare la propria AI per leggere e modificare
-  il computo.
+- **Esportazione** in PDF ed Excel con anteprima di stampa e aspetto personalizzabile (colori,
+  caratteri, logo, intestazioni). L'Excel ha formule vive e si riapre senza perdite.
+- **AI collegata via MCP**: Claude Desktop o un'altra app compatibile leggono e modificano il computo
+  aperto. Nessuna AI è inclusa e nessun dato esce dal computer se non lo decidi tu.
 
 ## Struttura
 
 - `app/src/`: l'interfaccia (React) e la logica del computo.
 - `app/src/converti.js`, `visore.js`, `disegno.jsx`: lettura e visualizzazione dei disegni.
-- `scripts/build.mjs`: costruzione della versione web in `dist/`.
+- `app/src/esporta/`: PDF, Excel e anteprima di stampa.
+- `app/src/importa.js`: importazione dei prezzari.
+- `desktop/`: app desktop (Electron); `mcp.cjs` è il server MCP che le AI avviano.
+- `scripts/build.mjs`: costruzione dell'interfaccia in `dist/`.
+- `.github/workflows/rilascio.yml`: installatori per Windows, Mac e Linux (un tag `vX.Y.Z` crea la release).
+
+## Sviluppo
 
 ```bash
 npm install
-npm run build
+npm run desktop        # costruisce e apre l'app desktop
+npm run pacchetto      # installatore per il sistema in uso, in release/
 ```
 
 ## Licenza
@@ -50,4 +59,6 @@ repository né distribuiti con il programma.
 | ExcelJS | export e lettura Excel | MIT |
 | jsPDF, jspdf-autotable | export PDF | MIT |
 | pdf.js (pdfjs-dist) | anteprima di stampa | Apache-2.0 |
-| IBM Plex Sans, Barlow Semi Condensed | caratteri del PDF (`app/font`) | SIL Open Font License 1.1 |
+| sql.js | importazione di prezzari SQLite | MIT |
+| Electron, electron-builder | app desktop e installatori | MIT |
+| IBM Plex Sans, IBM Plex Mono, Barlow Semi Condensed | caratteri (`app/font`) | SIL Open Font License 1.1 |

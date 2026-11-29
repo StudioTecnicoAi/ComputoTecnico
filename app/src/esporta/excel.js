@@ -342,3 +342,22 @@ function dimensioniImmagine(src) {
     i.src = src;
   });
 }
+
+// tutti i fogli come righe di valori semplici (per importare prezzari da Excel)
+export async function leggiFogli(buf) {
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(buf);
+  return wb.worksheets.filter((w) => w.state === "visible").map((w) => {
+    const righe = [];
+    w.eachRow({ includeEmpty: false }, (row) => {
+      const r = [];
+      row.eachCell({ includeEmpty: true }, (cell, k) => {
+        let v = cell.value;
+        if (v && typeof v === "object") v = v.result ?? v.text ?? (v.richText ? v.richText.map((t) => t.text).join("") : "");
+        r[k - 1] = v ?? "";
+      });
+      righe.push(Array.from(r, (x) => x ?? ""));
+    });
+    return { nome: w.name, righe };
+  });
+}
