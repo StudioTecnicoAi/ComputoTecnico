@@ -1287,7 +1287,7 @@ function App() {
               <button className="btn pieno" onClick={nuovoComputo}>Nuovo computo</button>
             </div>
           ) : (
-            <div className="area-computo">
+            <div className={"area-computo" + (tab === "computo" ? " con-indice" : "")}>
               {tab === "computo" && <IndiceCapitoli alb={alb} rs={rs} salK={salK} tot={tot} onVai={vaiACapitolo} />}
               <div className="contenuto-computo">
               <div className="testa">
