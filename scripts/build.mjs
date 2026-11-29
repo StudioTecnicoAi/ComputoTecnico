@@ -18,7 +18,8 @@ await build({
   define: { "process.env.NODE_ENV": '"production"', global: "globalThis" }, outfile: "dist/lib/esporta.js", logLevel: "warning",
   supported: { "top-level-await": true },
 });
-copyFileSync("node_modules/pdfjs-dist/build/pdf.worker.min.mjs", "dist/lib/pdf.worker.min.mjs");
+// il carattere ESC grezzo (in una stringa) diventa la sequenza \x1b: stesso significato, file di solo testo
+writeFileSync("dist/lib/pdf.worker.min.mjs", readFileSync("node_modules/pdfjs-dist/build/pdf.worker.min.mjs", "utf8").replaceAll("\x1b", "\\x1b"));
 for (const f of readdirSync("app/font")) copyFileSync("app/font/" + f, "dist/font/" + f);
 const wasm = "node_modules/@mlightcad/libredwg-web/wasm/libredwg-web.wasm";
 copyFileSync(wasm, "dist/dwg/libredwg-web.wasm");
