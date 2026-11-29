@@ -1,0 +1,512 @@
+// Visualizzatore 2D su canvas del modello compatto (vedi converti.js)
+// Pan: trascina con tasto centrale/destro, oppure con lo strumento Mano o tenendo Spazio. Zoom: rotella.
+const dist2Seg = (px, py, ax, ay, bx, by) => {
+  const dx = bx - ax, dy = by - ay;
+  const l = dx * dx + dy * dy;
+  let t = l ? ((px - ax) * dx + (py - ay) * dy) / l : 0;
+  t = Math.max(0, Math.min(1, t));
+  const x = ax + t * dx - px, y = ay + t * dy - py;
+  return x * x + y * y;
+};
+const dentro = (x, y, v) => {
+  let c = false;
+  for (let i = 0, j = v.length - 2; i < v.length; j = i, i += 2) {
+    const xi = v[i], yi = v[i + 1], xj = v[j], yj = v[j + 1];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+};
+
+export class Visore {
+  constructor(canvas, cb) {
+    this.cv = canvas;
+    this.ctx = canvas.getContext("2d");
+    this.cb = cb; // {onClick(handle|null, ev), onBox(handles, add), onPunto([x,y]), onFine(), onMove([x,y]|null), onVista()}
+    this.m = null;
+    this.vis = [];
+    this.sel = new Set();
+    this.evid = []; // [{h:[...], pt:[[x,y]..], chiuso, colore}]
+    this.attivo = null; // punti in costruzione {pt, chiuso, conta}
+    this.strumento = "sel";
+    this.s = 1; this.tx = 0; this.ty = 0;
+    this.snap = null; this.cursore = null;
+    this.spazio = false;
+    this.box = null;
+    this._raf = 0;
+    this._on();
+  }
+  distruggi() {
+    this._off?.();
+    cancelAnimationFrame(this._raf);
+  }
+  setModello(m) {
+    this.m = m;
+    this.vis = m ? m.layers.map((l) => !l.off) : [];
+    if (m) this._prepara();
+    this.estensione();
+  }
+  setVis(v) { this.vis = v; this._gruppi(); this.disegna(); }
+  setSel(s) { this.sel = s; this.disegna(); }
+  setEvid(e) { this.evid = e || []; this.disegna(); }
+  setAttivo(a) { this.attivo = a; this.disegna(); }
+  setStrumento(t) { this.strumento = t; this.cv.style.cursor = t === "mano" ? "grab" : "crosshair"; this.disegna(); }
+
+  _prepara() {
+    const m = this.m;
+    const [x0, y0, x1, y1] = this._estUtile();
+    this.ox = (x0 + x1) / 2; this.oy = (y0 + y1) / 2;
+    this.byH = new Map();
+    const diag = Math.hypot(x1 - x0, y1 - y0) || 1;
+    this.cella = diag / 160;
+    this.griglia = new Map();
+    const cella = this.cella;
+    const key = (i, j) => i * 73856093 + j * 19349663;
+    m.ents.forEach((e, idx) => {
+      this.byH.set(e.h, idx);
+      let bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+      const lim = (x, y) => { if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; };
+      for (const p of e.p) {
+        const v = p.v;
+        for (let i = 0; i < v.length; i += 2) lim(v[i], v[i + 1]);
+        const n = v.length;
+        const segs = p.z ? n / 2 : n / 2 - 1;
+        for (let s = 0; s < segs; s++) {
+          const ax = v[2 * s], ay = v[2 * s + 1], b = (2 * s + 2) % n, bx = v[b], by = v[b + 1];
+          const i0 = Math.floor(Math.min(ax, bx) / cella), i1 = Math.floor(Math.max(ax, bx) / cella);
+          const j0 = Math.floor(Math.min(ay, by) / cella), j1 = Math.floor(Math.max(ay, by) / cella);
+          if ((i1 - i0 + 1) * (j1 - j0 + 1) > 400) continue; // segmenti enormi: solo bbox
+          for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+            const k = key(i, j);
+            let a = this.griglia.get(k);
+            if (!a) this.griglia.set(k, (a = []));
+            a.push(idx, ax, ay, bx, by);
+          }
+        }
+      }
+      for (const t of e.tx ?? []) lim(t.x, t.y);
+      e._bb = [bx0, by0, bx1, by1];
+    });
+    this._key = key;
+    this._gruppi();
+  }
+  // estensione che ignora entità isolate lontanissime (frequenti nei DWG reali)
+  _estUtile() {
+    const m = this.m;
+    if (!m.ents.length) return m.ext;
+    const cs = [];
+    for (const e of m.ents) {
+      const v = e.p[0]?.v;
+      if (v) for (let i = 0; i < v.length; i += Math.max(2, (v.length >> 3) & ~1)) cs.push([v[i], v[i + 1]]);
+      else if (e.tx?.[0]) cs.push([e.tx[0].x, e.tx[0].y]);
+    }
+    if (cs.length < 20) return m.ext;
+    const xs = cs.map((c) => c[0]).sort((a, b) => a - b), ys = cs.map((c) => c[1]).sort((a, b) => a - b);
+    const q = (a, p) => a[Math.min(a.length - 1, Math.max(0, Math.floor(p * a.length)))];
+    let x0 = q(xs, 0.01), x1 = q(xs, 0.99), y0 = q(ys, 0.01), y1 = q(ys, 0.99);
+    const mx = (x1 - x0) * 0.08 || 1, my = (y1 - y0) * 0.08 || 1;
+    return [Math.max(m.ext[0], x0 - mx), Math.max(m.ext[1], y0 - my), Math.min(m.ext[2], x1 + mx), Math.min(m.ext[3], y1 + my)];
+  }
+  _gruppi() {
+    const m = this.m;
+    if (!m) return;
+    const g = new Map();
+    const ox = this.ox, oy = this.oy;
+    const get = (col, tipo) => {
+      const k = col + "|" + tipo;
+      let a = g.get(k);
+      if (!a) g.set(k, (a = { col, tipo, path: new Path2D() }));
+      return a.path;
+    };
+    for (const e of m.ents) {
+      if (!this.vis[e.l]) continue;
+      const base = e.c || m.layers[e.l]?.c || "#ffffff";
+      for (const p of e.p) {
+        const col = p.c || base;
+        const tipo = p.f ? (e.ht === 2 ? "retino" : "pieno") : "linea";
+        const path = get(col, tipo);
+        const v = p.v;
+        path.moveTo(v[0] - ox, v[1] - oy);
+        for (let i = 2; i < v.length; i += 2) path.lineTo(v[i] - ox, v[i + 1] - oy);
+        if (p.z) path.closePath();
+      }
+    }
+    this.gr = [...g.values()].sort((a, b) => (a.tipo === "linea") - (b.tipo === "linea"));
+  }
+  estensione() {
+    const r = this.cv.getBoundingClientRect();
+    this.W = r.width; this.H = r.height;
+    if (!this.m) { this.disegna(); return; }
+    const [x0, y0, x1, y1] = this._estUtile();
+    const w = x1 - x0 || 1, h = y1 - y0 || 1;
+    this.s = Math.min((this.W * 0.92) / w, (this.H * 0.92) / h);
+    this.tx = this.W / 2 - ((x0 + x1) / 2 - this.ox) * this.s;
+    this.ty = this.H / 2 + ((y0 + y1) / 2 - this.oy) * this.s;
+    this.disegna();
+  }
+  zoomSu(bb) {
+    if (!bb || !isFinite(bb[0])) return;
+    const [x0, y0, x1, y1] = bb;
+    const w = Math.max(x1 - x0, 1e-6), h = Math.max(y1 - y0, 1e-6);
+    let s = Math.min((this.W * 0.6) / w, (this.H * 0.6) / h);
+    const max = this.s * 400;
+    if (s > max) s = max;
+    this.s = s;
+    this.tx = this.W / 2 - ((x0 + x1) / 2 - this.ox) * s;
+    this.ty = this.H / 2 + ((y0 + y1) / 2 - this.oy) * s;
+    this.disegna();
+  }
+  bbDi(handles, pts) {
+    let b = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const h of handles ?? []) {
+      const i = this.byH?.get(h);
+      if (i == null) continue;
+      const e = this.m.ents[i]._bb;
+      b = [Math.min(b[0], e[0]), Math.min(b[1], e[1]), Math.max(b[2], e[2]), Math.max(b[3], e[3])];
+    }
+    for (const [x, y] of pts ?? []) b = [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)];
+    return b;
+  }
+  aMondo(px, py) { return [(px - this.tx) / this.s + this.ox, -(py - this.ty) / this.s + this.oy]; }
+  aSchermo(x, y) { return [(x - this.ox) * this.s + this.tx, -(y - this.oy) * this.s + this.ty]; }
+
+  colpisci(px, py) {
+    if (!this.m) return null;
+    const [x, y] = this.aMondo(px, py);
+    const tol = 6 / this.s;
+    const c = this.cella;
+    let best = null, bd = tol * tol;
+    const i0 = Math.floor((x - tol) / c), i1 = Math.floor((x + tol) / c), j0 = Math.floor((y - tol) / c), j1 = Math.floor((y + tol) / c);
+    if ((i1 - i0) * (j1 - j0) < 2500)
+      for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+        const a = this.griglia.get(this._key(i, j));
+        if (!a) continue;
+        for (let k = 0; k < a.length; k += 5) {
+          const e = this.m.ents[a[k]];
+          if (!this.vis[e.l]) continue;
+          const d = dist2Seg(x, y, a[k + 1], a[k + 2], a[k + 3], a[k + 4]);
+          if (d < bd) { bd = d; best = a[k]; }
+        }
+      }
+    if (best == null) {
+      // testi
+      for (let k = 0; k < this.m.ents.length; k++) {
+        const e = this.m.ents[k];
+        if (!e.tx || !this.vis[e.l] || e.t === "INSERT") continue;
+        const b = e._bb;
+        const t = e.tx[0];
+        if (Math.abs(x - t.x) < t.h * Math.max(1, t.s.length * 0.6) && Math.abs(y - t.y) < t.h * 1.2) { best = k; break; }
+        void b;
+      }
+    }
+    if (best == null) {
+      // la più piccola area chiusa che contiene il punto (stanze, retini)
+      let ba = Infinity;
+      this.m.ents.forEach((e, k) => {
+        if (e.area == null || !this.vis[e.l]) return;
+        const b = e._bb;
+        if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) return;
+        if (e.area >= ba) return;
+        if (e.p.some((p) => p.z && dentro(x, y, p.v))) { ba = e.area; best = k; }
+      });
+    }
+    return best == null ? null : this.m.ents[best].h;
+  }
+  agganci(px, py) {
+    if (!this.m) return null;
+    const [x, y] = this.aMondo(px, py);
+    const tol = 10 / this.s;
+    const c = this.cella;
+    let best = null, bd = tol * tol;
+    const i0 = Math.floor((x - tol) / c), i1 = Math.floor((x + tol) / c), j0 = Math.floor((y - tol) / c), j1 = Math.floor((y + tol) / c);
+    if ((i1 - i0) * (j1 - j0) > 2500) return null;
+    const prova = (qx, qy, tipo) => { const d = (qx - x) ** 2 + (qy - y) ** 2; if (d < bd) { bd = d; best = { p: [qx, qy], tipo }; } };
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const a = this.griglia.get(this._key(i, j));
+      if (!a) continue;
+      for (let k = 0; k < a.length; k += 5) {
+        if (!this.vis[this.m.ents[a[k]].l]) continue;
+        prova(a[k + 1], a[k + 2], "fine");
+        prova(a[k + 3], a[k + 4], "fine");
+      }
+    }
+    if (!best) {
+      bd = (tol * 0.6) ** 2;
+      for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+        const a = this.griglia.get(this._key(i, j));
+        if (!a) continue;
+        for (let k = 0; k < a.length; k += 5) {
+          if (!this.vis[this.m.ents[a[k]].l]) continue;
+          const ax = a[k + 1], ay = a[k + 2], bx = a[k + 3], by = a[k + 4];
+          prova((ax + bx) / 2, (ay + by) / 2, "medio");
+        }
+      }
+    }
+    return best;
+  }
+  nelRiquadro(a, b, interseca) {
+    const [x0, y0] = this.aMondo(Math.min(a[0], b[0]), Math.max(a[1], b[1]));
+    const [x1, y1] = this.aMondo(Math.max(a[0], b[0]), Math.min(a[1], b[1]));
+    const out = [];
+    for (const e of this.m.ents) {
+      if (!this.vis[e.l]) continue;
+      const bb = e._bb;
+      const tutto = bb[0] >= x0 && bb[2] <= x1 && bb[1] >= y0 && bb[3] <= y1;
+      const tocca = !(bb[2] < x0 || bb[0] > x1 || bb[3] < y0 || bb[1] > y1);
+      if (interseca ? tocca : tutto) out.push(e.h);
+    }
+    return out;
+  }
+
+  disegna() {
+    cancelAnimationFrame(this._raf);
+    this._raf = requestAnimationFrame(() => this._disegna());
+  }
+  _disegna() {
+    const cv = this.cv, ctx = this.ctx;
+    const dpr = window.devicePixelRatio || 1;
+    const r = cv.getBoundingClientRect();
+    this.W = r.width; this.H = r.height;
+    if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) {
+      cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = "#151a17";
+    ctx.fillRect(0, 0, this.W, this.H);
+    const m = this.m;
+    if (!m) return;
+    const s = this.s;
+    const mondo = () => ctx.setTransform(dpr * s, 0, 0, -dpr * s, dpr * this.tx, dpr * this.ty);
+    mondo();
+    ctx.lineJoin = "round"; ctx.lineCap = "round";
+    for (const g of this.gr) {
+      if (g.tipo === "linea") {
+        ctx.strokeStyle = g.col === "#000000" ? "#e8e8e8" : g.col;
+        ctx.lineWidth = 1 / s;
+        ctx.stroke(g.path);
+      } else {
+        ctx.fillStyle = g.col === "#000000" ? "#e8e8e8" : g.col;
+        ctx.globalAlpha = g.tipo === "retino" ? 0.13 : 0.45;
+        ctx.fill(g.path, "evenodd");
+        ctx.globalAlpha = 1;
+      }
+    }
+    // testi
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.textBaseline = "alphabetic";
+    for (const e of m.ents) {
+      if (!e.tx || !this.vis[e.l]) continue;
+      const bb = e._bb;
+      const [sx0, sy0] = this.aSchermo(bb[0], bb[3]);
+      const [sx1, sy1] = this.aSchermo(bb[2], bb[1]);
+      if (sx1 < -200 || sx0 > this.W + 200 || sy1 < -200 || sy0 > this.H + 200) continue;
+      for (const t of e.tx) {
+        const px = t.h * s;
+        if (px < 3) continue;
+        const [x, y] = this.aSchermo(t.x, t.y);
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(-t.r);
+        ctx.fillStyle = t.c || e.c || m.layers[e.l]?.c || "#fff";
+        ctx.font = `${px}px Archivo, Arial, sans-serif`;
+        ctx.textAlign = t.al === 1 ? "center" : t.al === 2 ? "right" : "left";
+        const righe = t.s.split("\n");
+        const off = t.va === "t" ? px : t.va === "m" ? px / 2 - ((righe.length - 1) * px * 1.3) / 2 : -((righe.length - 1) * px * 1.3);
+        righe.forEach((rg, i) => ctx.fillText(rg, 0, off + i * px * 1.3));
+        ctx.restore();
+      }
+    }
+    // evidenziazioni (misure collegate)
+    const traccia = (handles, col, w, fill) => {
+      mondo();
+      ctx.strokeStyle = col; ctx.lineWidth = w / s;
+      for (const h of handles) {
+        const i = this.byH.get(h);
+        if (i == null) continue;
+        const e = m.ents[i];
+        for (const p of e.p) {
+          const v = p.v;
+          ctx.beginPath();
+          ctx.moveTo(v[0] - this.ox, v[1] - this.oy);
+          for (let k = 2; k < v.length; k += 2) ctx.lineTo(v[k] - this.ox, v[k + 1] - this.oy);
+          if (p.z) ctx.closePath();
+          if (fill && (p.z || e.area != null)) { ctx.fillStyle = col; ctx.globalAlpha = 0.18; ctx.fill(); ctx.globalAlpha = 1; }
+          ctx.stroke();
+        }
+        if (e.tx && !e.p.length) {
+          const [x, y] = this.aSchermo(e.tx[0].x, e.tx[0].y);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.strokeRect(x - 4, y - 4, 8, 8);
+          mondo();
+        }
+      }
+    };
+    const puntiDi = (pt, chiuso, conta, col, w) => {
+      if (!pt?.length) return;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = w;
+      if (conta) {
+        pt.forEach(([x, y], i) => {
+          const [a, b] = this.aSchermo(x, y);
+          ctx.beginPath(); ctx.arc(a, b, 7, 0, Math.PI * 2); ctx.globalAlpha = 0.25; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
+          ctx.font = "600 10px 'IBM Plex Mono', monospace"; ctx.textAlign = "center"; ctx.fillText(String(i + 1), a, b - 10);
+        });
+        return;
+      }
+      ctx.beginPath();
+      pt.forEach(([x, y], i) => { const [a, b] = this.aSchermo(x, y); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); });
+      if (chiuso) { ctx.closePath(); ctx.globalAlpha = 0.18; ctx.fill(); ctx.globalAlpha = 1; }
+      ctx.stroke();
+      pt.forEach(([x, y]) => { const [a, b] = this.aSchermo(x, y); ctx.fillRect(a - 2.5, b - 2.5, 5, 5); });
+    };
+    for (const ev of this.evid) {
+      if (ev.h?.length) traccia(ev.h, ev.colore, ev.spessore ?? 2.5, true);
+      puntiDi(ev.pt, ev.chiuso, ev.conta, ev.colore, ev.spessore ?? 2);
+    }
+    if (this.sel.size) traccia([...this.sel], "#ffd400", 3, true);
+    // misura in corso
+    if (this.attivo) {
+      const pt = [...this.attivo.pt];
+      if (this.cursore && !this.attivo.conta && !this.attivo.fermo) pt.push(this.snap?.p ?? this.cursore);
+      puntiDi(pt, this.attivo.chiuso && pt.length > 2, this.attivo.conta, "#ff4fd8", 2);
+    }
+    // aggancio
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (this.snap && this.strumento !== "sel" && this.strumento !== "mano") {
+      const [a, b] = this.aSchermo(...this.snap.p);
+      ctx.strokeStyle = "#5dff7a"; ctx.lineWidth = 1.6;
+      if (this.snap.tipo === "fine") ctx.strokeRect(a - 6, b - 6, 12, 12);
+      else { ctx.beginPath(); ctx.moveTo(a, b - 7); ctx.lineTo(a + 7, b + 6); ctx.lineTo(a - 7, b + 6); ctx.closePath(); ctx.stroke(); }
+    }
+    if (this.box) {
+      const [a, b] = this.box;
+      const cross = b[0] < a[0];
+      ctx.strokeStyle = cross ? "#5dff7a" : "#5ab4ff";
+      ctx.fillStyle = cross ? "rgba(93,255,122,.08)" : "rgba(90,180,255,.08)";
+      ctx.setLineDash(cross ? [5, 4] : []);
+      ctx.lineWidth = 1;
+      ctx.fillRect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
+      ctx.strokeRect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
+      ctx.setLineDash([]);
+    }
+  }
+
+  _on() {
+    const cv = this.cv;
+    let giu = null, pan = null, mosso = false;
+    const pos = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    const puntatori = new Map();
+    let pinch = null;
+    const down = (e) => {
+      cv.setPointerCapture(e.pointerId);
+      puntatori.set(e.pointerId, pos(e));
+      if (puntatori.size === 2) {
+        const [a, b] = [...puntatori.values()];
+        pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), s: this.s, c: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], tx: this.tx, ty: this.ty };
+        giu = null; pan = null; this.box = null;
+        return;
+      }
+      const p = pos(e);
+      mosso = false;
+      if (e.button === 1 || e.button === 2 || this.strumento === "mano" || this.spazio || (e.pointerType === "touch" && this.strumento === "sel")) {
+        pan = { p, tx: this.tx, ty: this.ty };
+        cv.style.cursor = "grabbing";
+        e.preventDefault();
+        if (e.pointerType !== "touch") return;
+      }
+      giu = { p, shift: e.shiftKey || e.ctrlKey || e.metaKey, touch: e.pointerType === "touch" };
+    };
+    const move = (e) => {
+      const p = pos(e);
+      if (puntatori.has(e.pointerId)) puntatori.set(e.pointerId, p);
+      if (pinch && puntatori.size === 2) {
+        const [a, b] = [...puntatori.values()];
+        const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        const k = d / pinch.d;
+        const c = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        this.s = pinch.s * k;
+        this.tx = c[0] - (pinch.c[0] - pinch.tx) * k;
+        this.ty = c[1] - (pinch.c[1] - pinch.ty) * k;
+        this.disegna();
+        return;
+      }
+      if (pan) {
+        if (Math.hypot(p[0] - pan.p[0], p[1] - pan.p[1]) > 3) mosso = true;
+        this.tx = pan.tx + p[0] - pan.p[0]; this.ty = pan.ty + p[1] - pan.p[1];
+        this.disegna();
+        return;
+      }
+      this.cursore = this.aMondo(...p);
+      this.snap = this.strumento !== "sel" && this.strumento !== "mano" && !e.altKey ? this.agganci(...p) : null;
+      if (giu && this.strumento === "sel") {
+        if (Math.hypot(p[0] - giu.p[0], p[1] - giu.p[1]) > 5) { mosso = true; this.box = [giu.p, p]; }
+      }
+      this.cb.onMove?.(this.snap?.p ?? this.cursore);
+      this.disegna();
+    };
+    const up = (e) => {
+      puntatori.delete(e.pointerId);
+      if (pinch) { if (puntatori.size < 2) pinch = null; giu = null; pan = null; return; }
+      const p = pos(e);
+      if (pan) {
+        pan = null;
+        cv.style.cursor = this.strumento === "mano" ? "grab" : "crosshair";
+        if (mosso || e.pointerType !== "touch") { giu = null; this.cb.onVista?.(); return; }
+      }
+      if (!giu) return;
+      const g = giu; giu = null;
+      if (this.box) {
+        const [a, b] = this.box;
+        this.box = null;
+        this.cb.onBox?.(this.nelRiquadro(a, b, b[0] < a[0]), g.shift);
+        this.disegna();
+        return;
+      }
+      if (mosso) return;
+      if (this.strumento === "sel") this.cb.onClick?.(this.colpisci(...p), g.shift);
+      else if (this.strumento !== "mano") {
+        const sn = this.agganci(...p);
+        this.cb.onPunto?.(sn && !e.altKey ? sn.p : this.aMondo(...p));
+      }
+    };
+    const wheel = (e) => {
+      e.preventDefault();
+      const p = pos(e);
+      if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY) * 0.5 && e.deltaMode === 0 && Math.abs(e.deltaY) < 40 && Math.abs(e.deltaX) > 0) {
+        this.tx -= e.deltaX; this.ty -= e.deltaY; this.disegna(); return;
+      }
+      const k = Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : e.ctrlKey ? 0.01 : 0.0015));
+      this.tx = p[0] - (p[0] - this.tx) * k;
+      this.ty = p[1] - (p[1] - this.ty) * k;
+      this.s *= k;
+      this.disegna();
+    };
+    const dbl = (e) => { if (this.strumento !== "sel" && this.strumento !== "mano") { e.preventDefault(); this.cb.onFine?.(); } };
+    const leave = () => { this.cursore = null; this.snap = null; this.cb.onMove?.(null); this.disegna(); };
+    const kd = (e) => { if (e.code === "Space" && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && this._sopra) { this.spazio = true; e.preventDefault(); } };
+    const ku = (e) => { if (e.code === "Space") this.spazio = false; };
+    const enter = () => (this._sopra = true);
+    const ctxm = (e) => e.preventDefault();
+    const ro = new ResizeObserver(() => {
+      const r = cv.getBoundingClientRect();
+      if ((!this.W || !this.H) && r.width && r.height && this.m) { this.W = r.width; this.H = r.height; this.estensione(); }
+      else this.disegna();
+    });
+    ro.observe(cv);
+    cv.addEventListener("pointerdown", down);
+    cv.addEventListener("pointermove", move);
+    cv.addEventListener("pointerup", up);
+    cv.addEventListener("pointercancel", up);
+    cv.addEventListener("wheel", wheel, { passive: false });
+    cv.addEventListener("dblclick", dbl);
+    cv.addEventListener("pointerleave", (e) => { this._sopra = false; leave(e); });
+    cv.addEventListener("pointerenter", enter);
+    cv.addEventListener("contextmenu", ctxm);
+    window.addEventListener("keydown", kd);
+    window.addEventListener("keyup", ku);
+    this._off = () => {
+      ro.disconnect();
+      window.removeEventListener("keydown", kd);
+      window.removeEventListener("keyup", ku);
+    };
+  }
+}

@@ -1,0 +1,7 @@
+node_modules/
+dist/
+*.log
+.DS_Store
+# dati personali e prezzari con licenza: mai nel repository
+prezzari/
+*.computo.json
