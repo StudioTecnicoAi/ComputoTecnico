@@ -32,6 +32,13 @@ function prepara(d) {
   const testiN = new Map(Object.entries(d.testi).map(([k, t]) => [k, norm(t[1])]));
   return { ...d, nodi, figli, vociArr: voci, idx, idxEst, testiN };
 }
+// Prezzari pubblicati «a indice» (online, per l'AI): i testi lunghi stanno in parti per capitolo
+// e si caricano solo quando servono. Per gli altri prezzari non fa nulla.
+export const chiaveCapitolo = (v) => String(v.padre || v.codice || "").split(".")[0] || "_";
+export async function completaVoce(p, v) {
+  if (typeof p.completa === "function") await p.completa(v);
+}
+
 export function descrizioneCompleta(p, v) {
   if (v.est) return v.est.trim();
   const [tit, testo] = p.testi[v.padre] ?? ["", ""];

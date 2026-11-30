@@ -122,13 +122,37 @@ export async function sonoAdmin() {
   try { return (await window.ctOnline?.utente())?.role === "admin"; } catch { return false; }
 }
 const slug = (s) => String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50);
+const gzip = (obj) => new Response(new Blob([JSON.stringify(obj)]).stream().pipeThrough(new CompressionStream("gzip"))).blob();
+// testi lunghi (dei nodi padre e delle singole voci) divisi per capitolo; l'indice tiene solo i titoli
+function dividiPerCapitoli(d) {
+  const capitoli = {};
+  const parte = (k) => (capitoli[k] ??= { testi: {}, est: {} });
+  const chiave = (padre, codice) => String(padre || codice || "").split(".")[0] || "_";
+  const testiIndice = {};
+  for (const [padre, [tit, testo]] of Object.entries(d.testi ?? {})) {
+    testiIndice[padre] = [tit, ""];
+    if (testo) parte(chiave(padre)).testi[padre] = [tit, testo];
+  }
+  const voci = d.voci.map((v) => {
+    if (v[8]) parte(chiave(v[2], v[0])).est[v[0]] = v[8];
+    return v[8] ? [...v.slice(0, 8), ""] : v;
+  });
+  return { indice: { ...d, testi: testiIndice, voci, a_indice: true }, capitoli };
+}
+
 // solo amministratori: pubblica un prezzario (già importato) per tutti gli abbonati
 export async function pubblicaRegionale(d, { nome, regione, anno, atto }) {
   const b44 = window.ctOnline.b44;
   const gz = await new Response(new Blob([JSON.stringify(d)]).stream().pipeThrough(new CompressionStream("gzip"))).blob();
   const chiave = "reg-" + slug(nome);
   const { file_uri } = await b44.integrations.Core.UploadPrivateFile({ file: new File([gz], chiave + ".json.gz", { type: "application/gzip" }) });
-  const dati = { chiave, nome, regione: regione || "", anno: String(anno || ""), atto: atto || "", voci: d.voci.length, file_uri, byte: gz.size, pubblicato: true };
+  // per l'AI collegata (che lavora sul server): indice leggero senza testi lunghi + una parte per capitolo
+  const { indice, capitoli } = dividiPerCapitoli(d);
+  const carica = async (obj, nomeFile) => (await b44.integrations.Core.UploadPrivateFile({ file: new File([await gzip(obj)], nomeFile, { type: "application/gzip" }) })).file_uri;
+  const indice_uri = await carica(indice, chiave + "-indice.json.gz");
+  const mappa = {};
+  for (const [k, parte] of Object.entries(capitoli)) mappa[k] = await carica(parte, chiave + "-" + slug(k) + ".json.gz");
+  const dati = { chiave, nome, regione: regione || "", anno: String(anno || ""), atto: atto || "", voci: d.voci.length, file_uri, byte: gz.size, indice_uri, capitoli: JSON.stringify(mappa), pubblicato: true };
   const esistenti = await b44.entities.PrezzarioRegionale.filter({ chiave }, "-updated_date", 1);
   const e = (Array.isArray(esistenti) ? esistenti : esistenti?.items ?? [])[0];
   if (e) await b44.entities.PrezzarioRegionale.update(e.id, dati); else await b44.entities.PrezzarioRegionale.create(dati);

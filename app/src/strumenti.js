@@ -2,7 +2,7 @@
 // Nessuna interfaccia: gira nel browser, in Electron e sul server.
 import * as K from "./calc.js";
 import { SCHEMA_ASPETTO, aspettoDi, unisciAspetto } from "./esporta/modello.js";
-import { PREZZARI, caricaPrezzario, cerca as cercaPz, descrizioneCompleta, voceDaPrezzario } from "./prezzariodati.js";
+import { PREZZARI, caricaPrezzario, cerca as cercaPz, descrizioneCompleta, voceDaPrezzario, completaVoce } from "./prezzariodati.js";
 
 export const REGOLE = `Sei l'assistente di uno studio tecnico italiano dentro un editor di computi metrici estimativi.
 Lavori sul computo che ti viene mostrato in ogni messaggio e lo modifichi SOLO con gli strumenti a disposizione.
@@ -188,6 +188,7 @@ export function strumenti(getC, setC, avviso, sorgente, prezzari) {
         const p = await pz(prezzario);
         const v = p.vociArr.find((x) => x.codice === codice);
         if (!v) throw new Error("codice non trovato");
+        await completaVoce(p, v);
         return { codice: v.codice, descrizione: descrizioneCompleta(p, v), um: v.um, prezzo: v.prezzo, tipo: v.tipo, capitolo: v.capitolo, comprende_spese_generali_e_utile: v.sg === 2 ? "da verificare nelle avvertenze del capitolo" : !!v.sg };
       },
     },
@@ -199,6 +200,7 @@ export function strumenti(getC, setC, avviso, sorgente, prezzari) {
         const v = p.vociArr.find((x) => x.codice === inp.codice);
         if (!v) throw new Error("codice non trovato nel prezzario");
         if (v.um === "%") throw new Error("è un sovrapprezzo in percentuale, non una voce");
+        await completaVoce(p, v);
         const c = getC();
         const cat = String(inp.cat).trim().toUpperCase();
         if (!K.lista(c, "cat").includes(cat)) throw new Error("categoria «" + cat + "» non è negli elenchi: aggiungila prima con gestisci_elenco");
