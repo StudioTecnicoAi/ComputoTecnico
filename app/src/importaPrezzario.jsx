@@ -1,8 +1,11 @@
 // Finestra «Prezzari»: importa da database, XML DEI, Excel o CSV; elenca ed elimina quelli presenti.
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { tipoFile, leggiSqlite, leggiXmlDei, leggiTabelle, proponiColonne, daTabella, controllaJson, CAMPI_TABELLA, idDa } from "./importa.js";
 
-export function GestionePrezzari({ prezzari, salva, elimina, chiudi, toast }) {
+export function GestionePrezzari({ prezzari, salva, elimina, chiudi, toast, online }) {
+  const [admin, setAdmin] = useState(false);
+  useEffect(() => { online?.sonoAdmin().then(setAdmin); }, []);
+  const [pubblico, setPubblico] = useState(null); // { p, nome, regione, anno, atto }
   const [fase, setFase] = useState(null); // null | {tab, fogli, foglio, map, nome, sg} | "lavoro"
   const [errore, setErrore] = useState(null);
   const [lavoro, setLavoro] = useState(null);
@@ -80,7 +83,14 @@ export function GestionePrezzari({ prezzari, salva, elimina, chiudi, toast }) {
                 {prezzari.map((p) => (
                   <li key={p.id}>
                     <span>{p.nome}{p.voci ? <small> · {Number(p.voci).toLocaleString("it-IT")} voci</small> : null}</span>
-                    {elimina && <button className="btn" onClick={async () => { if (confirm("Eliminare il prezzario «" + p.nome + "»? Le voci già copiate nei computi restano.")) { await elimina(p.id); toast("Prezzario eliminato"); } }}>Elimina</button>}
+                    {p.regionale ? (
+                      admin && <button className="btn" onClick={async () => { if (confirm("Ritirare «" + p.nome + "» per tutti gli abbonati?")) { await online.ritira(p.id); toast("Prezzario regionale ritirato"); } }}>Ritira</button>
+                    ) : (
+                      <span className="pzw-azioni-riga">
+                        {admin && <button className="btn" onClick={() => setPubblico({ p, nome: p.nome, regione: "", anno: String(new Date().getFullYear()), atto: "" })}>Pubblica per gli abbonati</button>}
+                        {elimina && <button className="btn" onClick={async () => { if (confirm("Eliminare il prezzario «" + p.nome + "»? Le voci già copiate nei computi restano.")) { await elimina(p.id); toast("Prezzario eliminato"); } }}>Elimina</button>}
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -121,6 +131,24 @@ export function GestionePrezzari({ prezzari, salva, elimina, chiudi, toast }) {
               <button className="btn pieno" onClick={conferma} disabled={!!manca.length || !!lavoro}>Importa</button>
               <button className="btn" onClick={() => setFase(null)}>Indietro</button>
               {!!manca.length && <span className="aiuto">Manca: {manca.map((x) => x[1]).join(", ")}</span>}
+            </div>
+          </section>
+        )}
+        {pubblico && (
+          <section className="pzw-sez">
+            <h3>Pubblica per gli abbonati</h3>
+            <p className="aiuto">Il prezzario «{pubblico.p.nome}» diventa disponibile a tutti gli utenti con prova o abbonamento attivo, nel pannello Prezzario e per l'AI collegata. Se ne esiste già uno con lo stesso nome viene sostituito.</p>
+            {[["nome", "Nome mostrato"], ["regione", "Regione o provincia"], ["anno", "Anno"], ["atto", "Atto di approvazione"]].map(([k, t]) => (
+              <label key={k} className="ant-campo">{t}<input className="campo" value={pubblico[k]} placeholder={k === "atto" ? "es. DGR 486 del 9/6/2026" : ""} onChange={(e) => setPubblico({ ...pubblico, [k]: e.target.value })} /></label>
+            ))}
+            <div className="pzw-azioni">
+              <button className="btn pieno" disabled={!!lavoro || !pubblico.nome.trim()} onClick={async () => {
+                setLavoro("Pubblico «" + pubblico.nome + "»…");
+                try { await online.pubblica(pubblico.p, pubblico); toast("Pubblicato per gli abbonati"); setPubblico(null); }
+                catch (e) { setErrore(String(e?.message || e)); }
+                finally { setLavoro(null); }
+              }}>Pubblica</button>
+              <button className="btn" onClick={() => setPubblico(null)}>Annulla</button>
             </div>
           </section>
         )}

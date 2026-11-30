@@ -8,7 +8,7 @@ import { Anteprima, caricaLib } from "./anteprima.jsx";
 import { GestionePrezzari } from "./importaPrezzario.jsx";
 import { CollegaAI } from "./collegaAI.jsx";
 import { aPezzi } from "./importa.js";
-import { installaOnline, statoAbbonamento } from "./online.js";
+import { installaOnline, statoAbbonamento, elencoRegionali, datiRegionale, sonoAdmin, pubblicaRegionale, ritiraRegionale } from "./online.js";
 import { PannelloPrezzario, PREZZARI } from "./prezzario.jsx";
 
 // da dove arrivano i dati dei prezzari: file pubblicati accanto alla pagina, archivio personale (prezzari privati) o file locale
@@ -20,6 +20,7 @@ async function gunzipB64(b64) {
   return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
 }
 const sorgentePrezzari = async (id, meta) => {
+  if (ONLINE && String(id).startsWith("reg-")) return datiRegionale(id);
   if (DESKTOP) return window.ctDesktop.prezzari.leggi(id);
   if (LOCALE) return JSON.parse(new TextDecoder().decode(await LOC.payload("prezzario-" + id)));
   if (PREZZARI.some((x) => x.id === id)) {
@@ -42,6 +43,10 @@ const sorgentePrezzari = async (id, meta) => {
 };
 function usePrezzari() {
   const [privati, setPrivati] = useState([]);
+  // online: prezzari regionali condivisi, inclusi nella prova e nell'abbonamento
+  const [regionali, setRegionali] = useState([]);
+  const aggiornaRegionali = useCallback(() => (ONLINE ? elencoRegionali().then((l) => setRegionali(l.map((x) => ({ ...x, nome: x.nome + " · regionale" }))), () => {}) : Promise.resolve()), []);
+  useEffect(() => { aggiornaRegionali(); }, []);
   useEffect(() => {
     if (DESKTOP) {
       const D = window.ctDesktop.prezzari;
@@ -65,7 +70,7 @@ function usePrezzari() {
     prova();
     return () => { clearTimeout(t); off?.(); };
   }, []);
-  const lista = useMemo(() => [...PREZZARI, ...privati], [privati]);
+  const lista = useMemo(() => [...PREZZARI, ...privati, ...regionali], [privati, regionali]);
   const salva = async (d) => {
     if (DESKTOP) return window.ctDesktop.prezzari.salva(d);
     const { db, uid } = archivioPriv;
@@ -84,7 +89,7 @@ function usePrezzari() {
     await db.collection(base + "prezzari").doc(id).delete();
     for (let i = 0; i < (m?.parti ?? 0); i++) await db.collection(base + "prezzari_parti").doc(id + "-" + String(i).padStart(3, "0")).delete().catch(() => {});
   };
-  return { lista, salva: LOCALE && !DESKTOP ? null : salva, elimina: LOCALE && !DESKTOP ? null : elimina };
+  return { lista, salva: LOCALE && !DESKTOP ? null : salva, elimina: LOCALE && !DESKTOP ? null : elimina, aggiornaRegionali };
 }
 
 // eslint-disable-next-line no-undef
@@ -1437,7 +1442,8 @@ function App() {
       {!FILE && !ONLINE && c && <Assistente c={c} voceAttiva={voceAttiva} getC={getC} setC={setC} docId={doc?.id} sorgente={sorgentePrezzari} prezzari={prezzari} />}
       {drag?.x != null && <div className="fantasma" style={{ left: drag.x + 12, top: drag.y + 8 }}>{drag.etichetta}</div>}
       {collega && <CollegaAI chiudi={() => setCollega(false)} toast={toast} />}
-      {gestPz && <GestionePrezzari prezzari={prezzari} salva={PZ.salva} elimina={PZ.elimina} chiudi={() => setGestPz(false)} toast={toast} />}
+      {gestPz && <GestionePrezzari prezzari={prezzari} salva={PZ.salva} elimina={PZ.elimina} chiudi={() => setGestPz(false)} toast={toast}
+        online={ONLINE ? { sonoAdmin, pubblica: async (p, meta) => { await pubblicaRegionale(await sorgentePrezzari(p.id), meta); await PZ.aggiornaRegionali(); }, ritira: async (id) => { await ritiraRegionale(id); await PZ.aggiornaRegionali(); } } : null} />}
       {anteprima && c && <Anteprima c={c} applica={applica} chiudi={() => setAnteprima(null)} formatoIniziale={anteprima} scarica={scarica} toast={toast} />}
       {(msg || lavoro) && (
         <div className={"toast" + (lavoro ? " lavoro" : "")} role="status">

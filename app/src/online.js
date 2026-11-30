@@ -103,3 +103,40 @@ export async function statoAbbonamento() {
   if (r.status === 401) { accedi(); return null; }
   return r.ok ? r.json() : null;
 }
+
+// ---------- prezzari regionali condivisi (inclusi nella prova e nell'abbonamento) ----------
+const api = async (percorso) => {
+  const r = await fetch(percorso, { headers: { Authorization: "Bearer " + leggiToken(), "X-App-Id": APP_ID } });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.errore || d.error || "richiesta non riuscita");
+  return d;
+};
+export const elencoRegionali = () => api("/api/regionali");
+export async function datiRegionale(id) {
+  const { url } = await api("/api/regionali/" + encodeURIComponent(id));
+  const r = await fetch(url);
+  if (!r.ok) throw new Error("file del prezzario non raggiungibile");
+  return JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).text());
+}
+export async function sonoAdmin() {
+  try { return (await window.ctOnline?.utente())?.role === "admin"; } catch { return false; }
+}
+const slug = (s) => String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50);
+// solo amministratori: pubblica un prezzario (già importato) per tutti gli abbonati
+export async function pubblicaRegionale(d, { nome, regione, anno, atto }) {
+  const b44 = window.ctOnline.b44;
+  const gz = await new Response(new Blob([JSON.stringify(d)]).stream().pipeThrough(new CompressionStream("gzip"))).blob();
+  const chiave = "reg-" + slug(nome);
+  const { file_uri } = await b44.integrations.Core.UploadPrivateFile({ file: new File([gz], chiave + ".json.gz", { type: "application/gzip" }) });
+  const dati = { chiave, nome, regione: regione || "", anno: String(anno || ""), atto: atto || "", voci: d.voci.length, file_uri, byte: gz.size, pubblicato: true };
+  const esistenti = await b44.entities.PrezzarioRegionale.filter({ chiave }, "-updated_date", 1);
+  const e = (Array.isArray(esistenti) ? esistenti : esistenti?.items ?? [])[0];
+  if (e) await b44.entities.PrezzarioRegionale.update(e.id, dati); else await b44.entities.PrezzarioRegionale.create(dati);
+  return chiave;
+}
+export async function ritiraRegionale(chiave) {
+  const b44 = window.ctOnline.b44;
+  const r = await b44.entities.PrezzarioRegionale.filter({ chiave }, "-updated_date", 1);
+  const e = (Array.isArray(r) ? r : r?.items ?? [])[0];
+  if (e) await b44.entities.PrezzarioRegionale.delete(e.id);
+}

@@ -641,3 +641,4 @@ body.ridimensiono canvas,body.ridimensiono iframe{pointer-events:none}
 .avviso-abb{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:12px;flex-wrap:wrap;max-width:calc(100vw - 24px);box-sizing:border-box;padding:10px 12px 10px 16px;border-radius:10px;background:var(--panel);box-shadow:0 0 0 1px var(--line-2),0 8px 24px rgba(20,33,61,.18);font-size:13.5px}
 .avviso-abb.scaduto{box-shadow:0 0 0 1px var(--acc),0 8px 24px rgba(20,33,61,.18)}
 a.btn{text-decoration:none;display:inline-flex;align-items:center}
+.pzw-azioni-riga{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
