@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__Base44__read_file",
+      "mcp__Base44__write_file",
+      "mcp__Base44__edit_file",
+      "mcp__Base44__run_command",
+      "mcp__Base44__grep",
+      "mcp__Base44__list_directory",
+      "mcp__Base44__create_checkpoint",
+      "mcp__Base44__upload_app_asset",
+      "mcp__Base44__query_entities",
+      "mcp__Base44__list_api_catalog",
+      "mcp__Base44__describe_api",
+      "mcp__Base44__execute_api"
+    ]
+  }
+}
