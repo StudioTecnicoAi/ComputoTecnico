@@ -158,7 +158,7 @@ Tu scrivi in Claude  ──►  Claude usa gli strumenti di ComputoTecnico  ─�
    - «Aggiungi il massetto di 6 cm per 120 m² nei SOTTOFONDI E MASSETTI, cercandolo nel prezzario»
    - «Metti l'intestazione dello studio e usa la combinazione di colori bordeaux per la stampa»
 
-### L'AI misura sul disegno (programma desktop)
+### L'AI misura sul disegno
 
 Se nel pannello **Disegno** hai aperto un DWG o DXF, l'AI collegata può leggerlo: layer, blocchi,
 scritte (per esempio i nomi dei locali) e le misure di ogni elemento. Può quindi creare o completare il
@@ -175,7 +175,10 @@ Le righe inserite così sono **collegate al disegno**, come quelle che misuri tu
 un vertice spostato cambia area, un nuovo blocco su quel layer viene contato). Le righe che puntano a
 elementi non più presenti vengono segnate con «DWG ⚠».
 
-Il disegno deve essere aperto in ComputoTecnico: l'AI non apre i file DWG da sola.
+Il disegno deve essere aperto in ComputoTecnico: l'AI non apre i file DWG da sola. Nella **versione
+online** il disegno, una volta aperto nel pannello Disegno, resta salvato nel tuo account insieme al
+computo (in forma già convertita, visibile solo a te): l'AI lo può misurare anche a programma chiuso.
+I disegni aperti prima di questa novità vanno riaperti una volta.
 
 La prima volta Claude chiede il permesso di usare gli strumenti di ComputoTecnico.
 
