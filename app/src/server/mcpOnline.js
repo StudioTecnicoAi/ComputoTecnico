@@ -3,6 +3,7 @@
 // Chi usa questo modulo (il server dell'app) fornisce l'accesso ai dati dell'utente con `archivio`.
 import * as K from "../calc.js";
 import { REGOLE, riassunto, strumenti } from "../strumenti.js";
+import { strumentiDisegno } from "../strumentiDisegno.js";
 
 const VUOTO = () => ({ tipo: "estimativo", titolo_lavori: "LAVORI A MISURA", intestazione: { oggetto: "Nuovo computo", data: new Date().toLocaleDateString("it-IT") }, ordine_capitoli: [...K.CATEGORIE_PREDEFINITE], voci: [] });
 const ID_COMPUTO = { computo: { type: "string", description: "Id del computo su cui lavorare (da elenca_computi)" } };
@@ -14,6 +15,9 @@ function conComputo(schema) {
 const prezzariFinti = [];
 // Gli strumenti di modifica (stessi nomi e parametri del programma desktop) con il parametro «computo» in più.
 const BASE = strumenti(() => null, () => {}, () => {}, async () => null, prezzariFinti);
+// strumenti per misurare sul disegno: il modello del DWG, convertito nell'app, è salvato nell'account (entità Disegno)
+const DISEGNO = strumentiDisegno({ getC: () => null, setC: () => {}, getModelli: () => ({}), avviso: () => {}, online: true });
+const NOMI_DISEGNO = new Set(DISEGNO.map((t) => t.name));
 
 export const ISTRUZIONI = "Strumenti per i computi metrici dell'utente in ComputoTecnico online. Prima elenca_computi, poi leggi_computo sul computo scelto: contiene lo stato e le regole di lavoro. Ogni modifica si salva subito e compare nell'app aperta su qualsiasi dispositivo.";
 
@@ -21,12 +25,13 @@ export const ELENCO = [
   { name: "elenca_computi", description: "Elenca i computi dell'utente (id, oggetto, codice pratica, totale, ultima modifica), dal più recente.", inputSchema: { type: "object", properties: {} }, sola_lettura: true },
   { name: "crea_computo", description: "Crea un computo nuovo, vuoto, con le categorie predefinite. Restituisce il suo id.", inputSchema: { type: "object", properties: { oggetto: { type: "string" }, committente: { type: "string" }, comune: { type: "string" } }, required: ["oggetto"] } },
   { name: "leggi_computo", description: "Legge un computo: intestazione, elenchi, prezzari disponibili e riassunto di tutte le voci con id, quantità e importi. Contiene anche le regole di lavoro da seguire. Chiamalo prima di modificare.", inputSchema: conComputo({ type: "object", properties: {} }), sola_lettura: true },
-  ...BASE.map((t) => ({ name: t.name, description: t.description, inputSchema: conComputo(t.inputSchema), sola_lettura: /^(leggi_|cerca_)/.test(t.name) })),
+  ...[...BASE, ...DISEGNO].map((t) => ({ name: t.name, description: t.description, inputSchema: conComputo(t.inputSchema), sola_lettura: /^(leggi_|cerca_|misura_)/.test(t.name) })),
 ];
 
 /**
  * Esegue uno strumento.
- * archivio: { elenco(), leggi(id) -> {c, nome}, salva(id, c), crea(c) -> id, prezzari() -> [{id,nome}], prezzario(id) -> dati }
+ * archivio: { elenco(), leggi(id) -> {c, nome}, salva(id, c), crea(c) -> id, prezzari() -> [{id,nome}], prezzario(id) -> dati,
+ *             disegno(asset) -> modello del disegno salvato dall'app }
  */
 export async function esegui(nome, args = {}, archivio) {
   if (nome === "elenca_computi") return JSON.stringify(await archivio.elenco());
@@ -43,6 +48,17 @@ export async function esegui(nome, args = {}, archivio) {
   let cambiato = false;
   const prezzari = await archivio.prezzari();
   if (nome === "leggi_computo") return REGOLE + "\n\n" + riassunto(c, null, prezzari);
+  if (NOMI_DISEGNO.has(nome)) {
+    const { computo: _, ...resto } = args;
+    const ds = c.disegni ?? [];
+    const d = resto.disegno ? ds.find((x) => x.id === resto.disegno || x.nome === resto.disegno) : ds[0];
+    const modelli = {};
+    if (d?.asset) modelli[d.id] = await archivio.disegno(d.asset).catch(() => null);
+    const t = strumentiDisegno({ getC: () => c, setC: (y) => { c = y; cambiato = true; }, getModelli: () => modelli, avviso: () => {}, online: true }).find((x) => x.name === nome);
+    const r = await t.execute(resto);
+    if (cambiato) await archivio.salva(id, c);
+    return r;
+  }
   const t = strumenti(() => c, (y) => { c = y; cambiato = true; }, () => {}, (pid) => archivio.prezzario(pid), prezzari).find((x) => x.name === nome);
   if (!t) throw new Error("strumento sconosciuto: " + nome);
   const { computo: _, ...resto } = args;

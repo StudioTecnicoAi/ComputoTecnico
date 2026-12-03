@@ -1052,9 +1052,14 @@ function App() {
     if (modelliRef.current[d.id]) return true;
     if (!d.asset) return false;
     try {
-      const r = await fetch("/_blob/" + d.asset);
-      if (!r.ok) throw new Error();
-      const m = await r.json();
+      const a = await getAssets();
+      let m;
+      if (a?.leggi) m = await a.leggi(d.asset);
+      else {
+        const r = await fetch("/_blob/" + d.asset);
+        if (!r.ok) throw new Error();
+        m = await r.json();
+      }
       if (!Array.isArray(m.ents)) throw new Error();
       setModelli((x) => ({ ...x, [d.id]: m }));
       return true;

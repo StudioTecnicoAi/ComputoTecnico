@@ -77,6 +77,27 @@ function collezione(b44, percorso) {
   };
 }
 
+// Disegni aperti nel pannello Disegno: il modello già convertito (JSON compresso) va tra i file privati
+// dell'utente, con un record Disegno (visibile solo a lui). Così si riapre con il computo e l'AI collegata
+// lo può leggere dal server, che non sa convertire i DWG.
+function disegni(b44) {
+  return {
+    upload: async (blob) => {
+      const gz = await new Response(blob.stream().pipeThrough(new CompressionStream("gzip"))).blob();
+      const { file_uri } = await b44.integrations.Core.UploadPrivateFile({ file: new File([gz], "disegno.json.gz", { type: "application/gzip" }) });
+      const r = await b44.entities.Disegno.create({ file_uri, byte: gz.size });
+      return { id: r.id };
+    },
+    leggi: async (id) => {
+      const r = await b44.entities.Disegno.get(id);
+      const { signed_url } = await b44.integrations.Core.CreateFileSignedUrl({ file_uri: r.file_uri, expires_in: 300 });
+      const f = await fetch(signed_url);
+      if (!f.ok) throw new Error("disegno non raggiungibile");
+      return JSON.parse(await new Response(f.body.pipeThrough(new DecompressionStream("gzip"))).text());
+    },
+  };
+}
+
 // Installa window.claude prima che l'app parta. Senza accesso rimanda alla pagina di login.
 export function installaOnline() {
   const token = leggiToken();
@@ -89,6 +110,7 @@ export function installaOnline() {
     use: async (nome) => {
       if (nome === "db") { await utente(); return { collection: (p) => collezione(b44, p) }; }
       if (nome === "user") return { id: async () => (await utente()).id };
+      if (nome === "assets") return disegni(b44);
       if (nome === "downloads") return { save: async ({ filename, data }) => LOC.scarica(filename, data) };
       throw Object.assign(new Error("non disponibile online: " + nome), { code: "not_granted" });
     },

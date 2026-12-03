@@ -2,7 +2,7 @@
 // Le righe create sono «collegate» come quelle inserite a mano dal pannello Disegno: quando l'utente
 // sostituisce il disegno con una versione modificata si ricalcolano da sole (vedi ricalcola in app.jsx).
 import * as K from "./calc.js";
-import { applicaRegola, fattoreIniziale } from "./disegno.jsx";
+import { applicaRegola, fattoreIniziale } from "./misureDisegno.js";
 
 const TIPI = { LINE: "linea", LWPOLYLINE: "polilinea", POLYLINE2D: "polilinea", POLYLINE3D: "polilinea 3D", CIRCLE: "cerchio", ARC: "arco", ELLIPSE: "ellisse", SPLINE: "spline", HATCH: "retino", SOLID: "solido", INSERT: "blocco", TEXT: "testo", MTEXT: "testo", DIMENSION: "quota", "3DFACE": "faccia 3D", LEADER: "direttrice" };
 const R2 = (v) => Math.round(v * 100) / 100;
@@ -44,16 +44,19 @@ function etichette(m, ents) {
 /**
  * getC/setC: computo aperto; getModelli: () => { [idDisegno]: modello letto dal DWG }; avviso: messaggio nel programma.
  */
-export function strumentiDisegno({ getC, setC, getModelli, avviso }) {
+export function strumentiDisegno({ getC, setC, getModelli, avviso, online = false }) {
+  const APRI = online
+    ? "chiedi all'utente di aprire il DWG o DXF nel pannello Disegno di ComputoTecnico online (app.studiotecnico.ai): viene salvato nell'account e poi lo puoi leggere"
+    : "chiedi all'utente di aprire il DWG o DXF nel pannello Disegno di ComputoTecnico";
   const disegno = (id) => {
     const c = getC();
     if (!c) throw new Error("in ComputoTecnico non c'è nessun computo aperto");
     const ds = c.disegni ?? [];
-    if (!ds.length) throw new Error("il computo non ha disegni: chiedi all'utente di aprire il DWG o DXF nel pannello Disegno di ComputoTecnico");
+    if (!ds.length) throw new Error("il computo non ha disegni: " + APRI);
     const d = id ? ds.find((x) => x.id === id || x.nome === id) : ds[0];
     if (!d) throw new Error("disegno «" + id + "» inesistente; disegni del computo: " + ds.map((x) => x.id + " (" + x.nome + ")").join(", "));
     const m = getModelli()[d.id];
-    if (!m) throw new Error("il disegno " + d.nome + " non è caricato: chiedi all'utente di aprirlo nel pannello Disegno (o di riaprirlo se è stato spostato)");
+    if (!m) throw new Error("il disegno " + d.nome + " non è disponibile: " + (online ? "è stato aperto prima che i disegni si salvassero nell'account, oppure con il programma desktop; " + APRI.replace("il DWG o DXF", "di nuovo il DWG") : "chiedi all'utente di aprirlo nel pannello Disegno (o di riaprirlo se è stato spostato)"));
     const f = d.f ?? fattoreIniziale(m);
     return { c, d, m, f };
   };
