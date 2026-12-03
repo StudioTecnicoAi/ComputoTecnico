@@ -1200,13 +1200,14 @@ function App() {
   const [collega, setCollega] = useState(false);
   const [aiAttiva, setAiAttiva] = useState(false);
   useEffect(() => (DESKTOP ? window.ctDesktop.mcp.onAttivita(() => setAiAttiva(true)) : undefined), []);
-  // online l'AI lavora sul server: la pagina chiede quando l'ha usata l'ultima volta (verde se negli ultimi 15 minuti)
+  // online l'AI lavora sul server: la pagina chiede se l'utente ha collegato un'AI e quando l'ha usata l'ultima volta
   const [aiUltimo, setAiUltimo] = useState(null);
+  const [aiCollegata, setAiCollegata] = useState(null); // { quando, client }
   const leggiAiRef = useRef(() => {});
   useEffect(() => {
     if (!ONLINE) return undefined;
     let vivo = true;
-    const leggi = () => statoAbbonamento().then((st) => { if (vivo && st) setAiUltimo(st.ai_ultimo || null); }, () => {});
+    const leggi = () => statoAbbonamento().then((st) => { if (vivo && st) { setAiUltimo(st.ai_ultimo || null); setAiCollegata(st.ai_collegata ? { quando: st.ai_collegata, client: st.ai_client } : null); } }, () => {});
     leggiAiRef.current = leggi;
     leggi();
     const t = setInterval(leggi, 60000);
@@ -1216,9 +1217,13 @@ function App() {
   }, []);
   // un computo cambiato da un altro dispositivo o dall'AI: ricontrolla subito
   useEffect(() => { if (ONLINE) leggiAiRef.current(); }, [lista]);
-  const aiOnline = ONLINE && !!aiUltimo && Date.now() - Date.parse(aiUltimo) < 15 * 60000;
+  // verde da quando l'utente ha collegato il connettore (o l'AI l'ha usato almeno una volta) e resta verde
+  const aiOnline = ONLINE && !!(aiCollegata || aiUltimo);
+  const quando = (iso) => new Date(iso).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   const aiTitolo = ONLINE
-    ? (aiUltimo ? (aiOnline ? "La tua AI sta lavorando con ComputoTecnico: ultimo uso alle " : "Ultimo uso della tua AI: ") + new Date(aiUltimo).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "Nessuna AI ha ancora usato ComputoTecnico: apri la pagina per collegarla")
+    ? (aiOnline
+      ? ["AI collegata" + (aiCollegata?.client ? " (" + aiCollegata.client + ")" : ""), aiUltimo ? "ultimo uso: " + quando(aiUltimo) : "non l'ha ancora usata"].join(" · ")
+      : "Nessuna AI collegata: apri la pagina per collegarla")
     : undefined;
   const cRef = useRef(null);
   cRef.current = c;
