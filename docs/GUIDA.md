@@ -175,12 +175,38 @@ Le righe inserite così sono **collegate al disegno**, come quelle che misuri tu
 un vertice spostato cambia area, un nuovo blocco su quel layer viene contato). Le righe che puntano a
 elementi non più presenti vengono segnate con «DWG ⚠».
 
-Il disegno deve essere aperto in ComputoTecnico: l'AI non apre i file DWG da sola. Nella **versione
+**Aprire il disegno.** Nel programma desktop puoi anche far aprire il file a Claude, indicando dove
+si trova: «Apri C:\Progetti\Rossi\pianta.dwg e misura i locali», oppure «Guarda quali DWG ci sono in
+C:\Progetti\Rossi». Serve il percorso sul disco: un file trascinato nella chat di Claude non arriva a
+ComputoTecnico. Allo stesso modo, «Aggiorna il disegno con C:\Progetti\Rossi\pianta-rev2.dwg» carica
+la nuova versione e ricalcola le righe collegate. Nella **versione
 online** il disegno, una volta aperto nel pannello Disegno, resta salvato nel tuo account insieme al
 computo (in forma già convertita, visibile solo a te): l'AI lo può misurare anche a programma chiuso.
-I disegni aperti prima di questa novità vanno riaperti una volta.
+Online il DWG va caricato da te nel pannello Disegno (il server non sa leggere i DWG); i disegni aperti
+prima di questa novità vanno riaperti una volta.
 
 La prima volta Claude chiede il permesso di usare gli strumenti di ComputoTecnico.
+
+### Tutto quello che l'AI può fare
+
+Gli strumenti che ComputoTecnico mette a disposizione dell'AI collegata. Non serve chiamarli per nome:
+chiedi quello che ti serve a parole e l'AI sceglie lo strumento giusto.
+
+| Cosa | Strumenti | Esempio di richiesta |
+|---|---|---|
+| **Leggere il computo** | `leggi_computo`, `leggi_voce` (online anche `elenca_computi`) | «Quali voci non hanno prezzo?» · «Riassumi il computo per categoria» |
+| **Creare un computo** (online) | `crea_computo` | «Crea un computo per la ristrutturazione Rossi, committente Mario Rossi» |
+| **Scrivere e correggere le voci** | `aggiungi_voce`, `modifica_voce`, `elimina_voce` | «Sposta le voci di intonaco nella categoria INTONACI» |
+| **Righe di misura** | `aggiungi_misure`, `modifica_misura`, `elimina_misura` | «Aggiungi le misure: 2 pareti 4,20 × 2,70 e una 3,10 × 2,70» |
+| **Prezzari** | `cerca_prezzario`, `leggi_voce_prezzario`, `aggiungi_da_prezzario` | «Cerca nel prezzario del Veneto il massetto di 6 cm e inseriscilo» |
+| **Categorie e imprese** | `gestisci_elenco` | «Aggiungi la categoria IMPIANTI e l'impresa Bianchi srl» |
+| **Aspetto della stampa** | `imposta_aspetto` | «Stampa in orizzontale, colori bordeaux, senza righe di misura» |
+| **Aprire un disegno** (desktop) | `apri_disegno` | «Apri C:\Progetti\Rossi\pianta.dwg» |
+| **Leggere e misurare il disegno** | `leggi_disegno`, `misura_disegno` | «Quali layer ci sono?» · «Elenca i locali con la superficie» |
+| **Misure collegate al disegno** | `aggiungi_misure_da_disegno` | «Metti l'area di ogni locale nella voce del pavimento» |
+
+Ogni modifica si vede subito nel programma e si annulla con **Ctrl+Z**. Prezzi e codici arrivano
+solo dai prezzari: se una voce non c'è, l'AI lo dice invece di inventarla.
 
 ### Con altre app (Cursor, VS Code, LM Studio, …)
 

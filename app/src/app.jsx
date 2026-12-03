@@ -1146,6 +1146,18 @@ function App() {
     return id;
   };
 
+  // apertura di un DWG/DXF dal disco su richiesta dell'AI collegata (solo desktop)
+  const apriDaPercorsoRef = useRef(null);
+  apriDaPercorsoRef.current = async (percorso, sostituisci) => {
+    const r = await window.ctDesktop.leggiDisegno(percorso);
+    if (!r.dati) return r;
+    const id = await apriDisegno(new File([r.dati], r.nome), sostituisci);
+    if (!id) throw new Error("non riesco a leggere il disegno " + r.nome);
+    setPannello("disegno");
+    if (vista === "computo") setVista("entrambi");
+    return { id };
+  };
+
   const [ricollega, setRicollega] = useState(null);
   const avviaRicollega = (vid, j, d) => {
     setRicollega({ vid, j, d });
@@ -1267,7 +1279,7 @@ function App() {
     const avviso = (t) => toast("AI collegata: " + t);
     const tools = [
       ...strumentiMcp({ getC, setC, avviso, sorgente: sorgentePrezzari, prezzari, voceAttiva: () => voceRef.current }),
-      ...strumentiDisegno({ getC, setC, avviso, getModelli: () => modelliRef.current }),
+      ...strumentiDisegno({ getC, setC, avviso, getModelli: () => modelliRef.current, apri: (p, sost) => apriDaPercorsoRef.current(p, sost) }),
     ];
     window.ctDesktop.mcp.registra(tools.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })));
     return window.ctDesktop.mcp.onChiamata(async ({ nome, args }) => {

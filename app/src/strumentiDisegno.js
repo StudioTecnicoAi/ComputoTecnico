@@ -44,7 +44,11 @@ function etichette(m, ents) {
 /**
  * getC/setC: computo aperto; getModelli: () => { [idDisegno]: modello letto dal DWG }; avviso: messaggio nel programma.
  */
-export function strumentiDisegno({ getC, setC, getModelli, avviso, online = false }) {
+/**
+ * apri (solo programma desktop): async (percorso, sostituisci) → { id } del disegno aperto, oppure
+ * { cartella, disegni:[percorsi] } se il percorso è una cartella.
+ */
+export function strumentiDisegno({ getC, setC, getModelli, avviso, online = false, apri = null }) {
   const APRI = online
     ? "chiedi all'utente di aprire il DWG o DXF nel pannello Disegno di ComputoTecnico online (app.studiotecnico.ai): viene salvato nell'account e poi lo puoi leggere"
     : "chiedi all'utente di aprire il DWG o DXF nel pannello Disegno di ComputoTecnico";
@@ -76,7 +80,24 @@ export function strumentiDisegno({ getC, setC, getModelli, avviso, online = fals
     tipi: { type: "array", items: { type: "string" }, description: "tipi di entità DXF: LWPOLYLINE, LINE, ARC, CIRCLE, HATCH, INSERT…" },
   };
 
+  const strumentoApri = apri && {
+    name: "apri_disegno",
+    description: "Apre nel computo un file DWG o DXF che si trova sul computer dell'utente, dal percorso completo (es. C:\\Progetti\\Rossi\\pianta.dwg), come se l'utente lo caricasse nel pannello Disegno. Se il percorso è una cartella elenca i DWG/DXF che contiene. Con «sostituisci» (id di un disegno già nel computo) carica la nuova versione al suo posto e ricalcola le righe collegate. I file allegati alla chat non sono raggiungibili: serve il percorso sul disco.",
+    inputSchema: { type: "object", properties: { percorso: { type: "string", description: "percorso completo del file .dwg/.dxf o di una cartella" }, sostituisci: { type: "string", description: "id del disegno da aggiornare con questa versione (da leggi_disegno)" } }, required: ["percorso"] },
+    execute: async ({ percorso, sostituisci }) => {
+      if (!getC()) throw new Error("in ComputoTecnico non c'è nessun computo aperto: chiedi all'utente di aprirne o crearne uno");
+      if (sostituisci && !(getC().disegni ?? []).some((d) => d.id === sostituisci)) throw new Error("disegno " + sostituisci + " inesistente");
+      avviso("apro il disegno " + String(percorso).split(/[\\/]/).pop() + "…");
+      const r = await apri(String(percorso), sostituisci || undefined);
+      if (r.cartella) return JSON.stringify({ cartella: r.cartella, disegni: r.disegni, nota: r.disegni.length ? "scegli il file e richiama apri_disegno con il suo percorso" : "nella cartella non ci sono file .dwg o .dxf" });
+      // il modello arriva al programma con il prossimo aggiornamento dello schermo
+      for (let i = 0; i < 40 && !getModelli()[r.id]; i++) await new Promise((ok) => setTimeout(ok, 50));
+      const m = getModelli()[r.id];
+      return JSON.stringify({ disegno: r.id, aperto: true, elementi: m?.ents.length, layer: m?.layers.filter((l) => l.usato).length, ...(sostituisci ? { nota: "righe collegate ricalcolate sulla nuova versione" } : { nota: "ora usa leggi_disegno" }) });
+    },
+  };
   return [
+    ...(strumentoApri ? [strumentoApri] : []),
     {
       name: "leggi_disegno",
       description: "Legge il disegno DWG/DXF aperto nel computo: elenco dei disegni, scala (metri per unità), e per ogni layer numero di elementi, tipi, aree delle figure chiuse e lunghezze in m²/m; blocchi con i conteggi; i testi del disegno (es. nomi dei locali). Chiamalo prima di misurare. Se il computo non ha disegni, chiedi all'utente di aprire il DWG nel pannello Disegno.",

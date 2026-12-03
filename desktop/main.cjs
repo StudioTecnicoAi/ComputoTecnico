@@ -127,6 +127,23 @@ ipcMain.handle("computi-leggi", async (_e, p) => {
   const dati = await fsp.readFile(p);
   return { nome: path.basename(p), dati: dati.buffer.slice(dati.byteOffset, dati.byteOffset + dati.byteLength) };
 });
+// disegni aperti su richiesta dell'AI collegata (strumento apri_disegno): solo file .dwg/.dxf indicati con il
+// percorso completo; se il percorso è una cartella restituisce l'elenco dei disegni che contiene
+ipcMain.handle("disegno-leggi", async (_e, p) => {
+  p = String(p ?? "").trim().replace(/^["']|["']$/g, "");
+  if (p.startsWith("~")) p = path.join(app.getPath("home"), p.slice(1));
+  if (!path.isAbsolute(p)) throw new Error("serve il percorso completo del file (es. C:\\Progetti\\pianta.dwg)");
+  const st = await fsp.stat(p).catch(() => null);
+  if (!st) throw new Error("file o cartella non trovati: " + p);
+  if (st.isDirectory()) {
+    const voci = await fsp.readdir(p, { withFileTypes: true });
+    return { cartella: p, disegni: voci.filter((v) => v.isFile() && /\.(dwg|dxf)$/i.test(v.name)).map((v) => path.join(p, v.name)).slice(0, 200) };
+  }
+  if (!/\.(dwg|dxf)$/i.test(p)) throw new Error("si possono aprire solo file .dwg o .dxf");
+  if (st.size > 150 * 1024 * 1024) throw new Error("il file supera 150 MB");
+  const dati = await fsp.readFile(p);
+  return { nome: path.basename(p), dati: dati.buffer.slice(dati.byteOffset, dati.byteOffset + dati.byteLength) };
+});
 ipcMain.handle("computi-togli", async (_e, p) => { await scriviComputi((await leggiComputi()).filter((x) => x.percorso !== p)); return true; });
 ipcMain.handle("computi-cestina", async (_e, p) => {
   if (!(await nellElenco(p))) throw new Error("file non nell'elenco");
