@@ -971,14 +971,15 @@ function App() {
     if (!DESKTOP || typeof percorso !== "string") return;
     let totale = 0;
     try { totale = K.totale(K.calcola(K.normalizza(x))); } catch {}
-    window.ctDesktop.computi.registra({ percorso, oggetto: x?.intestazione?.oggetto, codice_pratica: x?.codice_pratica, totale, voci: x?.voci?.length }).catch(() => {});
+    window.ctDesktop.computi.registra({ percorso, oggetto: x?.intestazione?.oggetto, committente: x?.intestazione?.committente, codice_pratica: x?.codice_pratica, totale, voci: x?.voci?.length }).catch(() => {});
   }
   // chiude il computo (chiedendo prima di salvare le modifiche) e torna all'elenco
   const chiudi = () => seSalvato(() => { carica(base); setAttiva(null); setAperte(new Set()); setHome(true); });
   const entra = (fn) => async (...a) => { await fn(...a); setHome(false); };
   const vociHome = useMemo(() => (DESKTOP
-    ? (recenti ?? []).map((x) => ({ chiave: x.percorso, percorso: x.percorso, titolo: x.oggetto || x.nome, codice: x.codice_pratica, totale: x.totale, quando: x.modificato || x.aperto, nota: x.percorso, mancante: !x.esiste }))
-    : lista.map((d) => ({ chiave: d.id, id: d.id, titolo: d.nome, codice: d.codice_pratica, totale: d.totale, quando: d.aggiornato, json: d.json }))), [recenti, lista]);
+    ? (recenti ?? []).map((x) => ({ chiave: x.percorso, percorso: x.percorso, titolo: x.oggetto || x.nome, committente: x.committente, codice: x.codice_pratica, totale: x.totale, quando: x.modificato || x.aperto, nota: x.percorso, mancante: !x.esiste }))
+    : lista.map((d) => ({ chiave: d.id, id: d.id, titolo: d.nome, committente: committenteDi(d.json), codice: d.codice_pratica, totale: d.totale, quando: d.aggiornato, json: d.json }))), [recenti, lista]);
+  function committenteDi(json) { try { return JSON.parse(json)?.intestazione?.committente || ""; } catch { return ""; } }
   const testoDi = async (v) => (DESKTOP ? new TextDecoder().decode((await window.ctDesktop.computi.leggi(v.percorso)).dati) : v.json);
   const nomeDi = (v, x) => (x?.nome_file || v.titolo || "computo").replace(/[\\/:*?"<>|]+/g, " ").trim();
   const azioniHome = {

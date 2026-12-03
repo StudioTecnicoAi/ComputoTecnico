@@ -659,6 +659,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .home-apri{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;padding:10px 12px;border-radius:6px}
 .home-apri:hover:not(:disabled){background:var(--verde-riga)}
 .home-titolo{font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.home-committente{font-size:13px;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .home-dett{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--muted);font-family:var(--f-num)}
 .home-codice{color:var(--acc-ink)}
 .home-err{color:var(--rosso)}

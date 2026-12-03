@@ -23,7 +23,7 @@ export function ElencoComputi({ voci, caricamento, desktop, azioni, nuovo, impor
   const [lavoro, setLavoro] = useState(null);
   const visibili = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return t ? voci.filter((v) => [v.titolo, v.codice, v.nota].some((x) => String(x ?? "").toLowerCase().includes(t))) : voci;
+    return t ? voci.filter((v) => [v.titolo, v.committente, v.codice, v.nota].some((x) => String(x ?? "").toLowerCase().includes(t))) : voci;
   }, [voci, q]);
   const esegui = async (v, fn) => {
     setMenu(null); setLavoro(v.chiave);
@@ -48,7 +48,7 @@ export function ElencoComputi({ voci, caricamento, desktop, azioni, nuovo, impor
       </div>
       {avviso}
       {voci.length > 4 && (
-        <input className="campo home-cerca" type="search" placeholder="Cerca per oggetto, codice pratica o file" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Cerca nei computi" />
+        <input className="campo home-cerca" type="search" placeholder="Cerca per oggetto, committente, codice pratica o file" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Cerca nei computi" />
       )}
       {caricamento && <p className="aiuto">Carico i computi…</p>}
       {!caricamento && !voci.length && (
@@ -63,6 +63,7 @@ export function ElencoComputi({ voci, caricamento, desktop, azioni, nuovo, impor
             <li key={v.chiave} className={"home-voce" + (v.mancante ? " mancante" : "")}>
               <button className="home-apri" onClick={() => !v.mancante && azioni.apri(v)} disabled={v.mancante || lavoro === v.chiave} title={v.mancante ? "Il file non si trova più in questa posizione" : "Apri il computo"}>
                 <span className="home-titolo">{v.titolo || "Computo senza titolo"}</span>
+                {v.committente && <span className="home-committente">{v.committente}</span>}
                 <span className="home-dett">
                   {v.codice && <span className="home-codice">{v.codice}</span>}
                   {v.mancante ? <span className="home-err">file non trovato</span> : <span>{euro(v.totale)}</span>}

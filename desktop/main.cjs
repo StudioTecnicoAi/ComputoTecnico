@@ -116,7 +116,7 @@ ipcMain.handle("computi-registra", async (_e, info) => {
   if (!path.isAbsolute(p) || !/\.json$/i.test(p)) return false;
   const l = (await leggiComputi()).filter((x) => x.percorso !== p);
   l.unshift({
-    percorso: p, nome: path.basename(p), oggetto: String(info.oggetto || "").slice(0, 300), codice_pratica: String(info.codice_pratica || "").slice(0, 100),
+    percorso: p, nome: path.basename(p), oggetto: String(info.oggetto || "").slice(0, 300), committente: String(info.committente || "").slice(0, 200), codice_pratica: String(info.codice_pratica || "").slice(0, 100),
     totale: Number(info.totale) || 0, voci: Number(info.voci) || 0, aperto: new Date().toISOString(),
   });
   await scriviComputi(l);
