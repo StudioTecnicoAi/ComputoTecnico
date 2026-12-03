@@ -376,53 +376,76 @@ function DatiComputo({ c, applica, chiudi, codicePratica, setCodicePratica }) {
   );
 }
 
-const TITOLI_LISTE = [["sup", "Super categorie"], ["cat", "Categorie"], ["sub", "Sottocategorie"], ["imp", "Imprese"]];
-function RigaLista({ tipo, nome, uso, primo, ultimo, c, applica }) {
+function RigaLista({ tipo, nome, uso, c, applica, indice, drag }) {
   const [t, setT] = useState(nome);
   useEffect(() => setT(nome), [nome]);
   const att = tipo === "imp" ? ((c.imprese ?? []).find((x) => (typeof x === "string" ? x : x.nome) === nome)?.attivita ?? "") : null;
   const conferma = () => { if (t.trim() && t.trim() !== nome) applica((x) => K.rinominaInLista(x, tipo, nome, t)); else setT(nome); };
+  const sopra = drag.stato?.tipo === tipo && drag.stato.su === indice && drag.stato.da !== indice;
   return (
-    <div className="gl-riga">
+    <div className={"gl-riga" + (sopra ? (drag.stato.da < indice ? " drop-sotto" : " drop-sopra") : "") + (drag.stato?.tipo === tipo && drag.stato.da === indice ? " trascinata" : "")}
+      onDragOver={(e) => { if (drag.stato?.tipo !== tipo) return; e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (drag.stato.su !== indice) drag.setStato({ ...drag.stato, su: indice }); }}
+      onDrop={(e) => { if (drag.stato?.tipo !== tipo) return; e.preventDefault(); drag.lascia(indice); }}>
+      <span className="gl-maniglia" draggable title="Trascina per cambiare l'ordine" aria-label={"Sposta " + nome}
+        onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", nome); drag.setStato({ tipo, nome, da: indice, su: indice }); }}
+        onDragEnd={() => drag.setStato(null)}>⠿</span>
       <input className="campo" value={t} aria-label="Nome" onChange={(e) => setT(e.target.value)} onBlur={conferma} onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setT(nome); }} />
       {tipo === "imp" && <Campo valore={att} placeholder="attività" label="Attività" onCambia={(a) => applica((x) => K.attivitaImpresa(x, nome, a), "att" + nome)} />}
       <span className="gl-uso" title="Voci che la usano">{uso || ""}</span>
-      <button className="x" title="Su" disabled={primo} onClick={() => applica((x) => K.spostaInLista(x, tipo, nome, -1))}>↑</button>
-      <button className="x" title="Giù" disabled={ultimo} onClick={() => applica((x) => K.spostaInLista(x, tipo, nome, 1))}>↓</button>
       <button className="x" title={uso ? "Usata in " + uso + " voci: non si può eliminare" : "Elimina"} disabled={!!uso} onClick={() => applica((x) => K.togliDaLista(x, tipo, nome))}>×</button>
     </div>
   );
 }
 function GestioneListe({ c, applica, chiudi }) {
   const [nuovi, setNuovi] = useState({ sup: "", cat: "", sub: "", imp: "" });
+  const [stato, setStato] = useState(null); // trascinamento in corso: { tipo, nome, da, su }
+  // rilasciata sulla riga «a»: sposta l'elemento di tante posizioni quante servono
+  const lascia = (a) => {
+    const d = stato;
+    setStato(null);
+    if (!d || d.da === a) return;
+    const dir = a > d.da ? 1 : -1;
+    applica((x) => { let y = x; for (let k = 0; k < Math.abs(a - d.da); k++) y = K.spostaInLista(y, d.tipo, d.nome, dir); return y; });
+  };
+  const drag = { stato, setStato, lascia };
+  const colonna = (tipo, titolo) => {
+    const l = K.lista(c, tipo);
+    const add = () => { applica((x) => K.aggiungiALista(x, tipo, nuovi[tipo])); setNuovi({ ...nuovi, [tipo]: "" }); };
+    return (
+      <div key={tipo} className={"gl-col" + (tipo === "imp" ? " gl-imp" : "")}>
+        {tipo !== "imp" && <h4>{titolo} <small>{l.length}</small></h4>}
+        <div className="gl-lista">
+          {!l.length && <p className="aiuto">Nessuna{tipo === "imp" ? " impresa: aggiungila se il computo è diviso tra più imprese" : ": le voci restano senza questo livello"}.</p>}
+          {l.map((n, k) => <RigaLista key={n} tipo={tipo} nome={n} uso={K.usoDi(c, tipo, n)} c={c} applica={applica} indice={k} drag={drag} />)}
+        </div>
+        <div className="gl-add">
+          <input className="campo" placeholder={tipo === "imp" ? "Nuova impresa" : "Aggiungi…"} value={nuovi[tipo]} onChange={(e) => setNuovi({ ...nuovi, [tipo]: e.target.value })} onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") add(); }} />
+          <button className="btn" onClick={add} disabled={!nuovi[tipo].trim()}>+</button>
+        </div>
+      </div>
+    );
+  };
   return (
-    <div className="gestione-liste">
-      <div className="gl-testa">
-        <b>Super categorie, categorie e imprese</b>
-        <span className="aiuto">Prepara qui i capitoli prima di inserire le voci. Rinominare aggiorna tutte le voci; l'ordine degli elenchi è l'ordine dei capitoli nel computo e nell'Excel.</span>
-        <span className="spazio" />
-        {chiudi && <button className="btn" onClick={chiudi}>Chiudi</button>}
+    <>
+      <div className="gestione-liste">
+        <div className="gl-testa">
+          <b>Super categorie e categorie</b>
+          <span className="aiuto">Prepara qui i capitoli prima di inserire le voci. Trascina ⠿ per cambiare l'ordine, che è l'ordine dei capitoli nel computo e nell'Excel; rinominare aggiorna tutte le voci.</span>
+          <span className="spazio" />
+          {chiudi && <button className="btn" onClick={chiudi}>Chiudi</button>}
+        </div>
+        <div className="gl-colonne">
+          {[["sup", "Super categorie"], ["cat", "Categorie"], ["sub", "Sottocategorie"]].map(([t, n]) => colonna(t, n))}
+        </div>
       </div>
-      <div className="gl-colonne">
-        {TITOLI_LISTE.map(([tipo, titolo]) => {
-          const l = K.lista(c, tipo);
-          const add = () => { applica((x) => K.aggiungiALista(x, tipo, nuovi[tipo])); setNuovi({ ...nuovi, [tipo]: "" }); };
-          return (
-            <div key={tipo} className={"gl-col" + (tipo === "imp" ? " gl-imp" : "")}>
-              <h4>{titolo} <small>{l.length}</small></h4>
-              <div className="gl-lista">
-                {!l.length && <p className="aiuto">Nessuna{tipo === "imp" ? "" : ": le voci restano senza questo livello"}.</p>}
-                {l.map((n, k) => <RigaLista key={n} tipo={tipo} nome={n} uso={K.usoDi(c, tipo, n)} primo={k === 0} ultimo={k === l.length - 1} c={c} applica={applica} />)}
-              </div>
-              <div className="gl-add">
-                <input className="campo" placeholder={tipo === "imp" ? "Nuova impresa" : "Aggiungi…"} value={nuovi[tipo]} onChange={(e) => setNuovi({ ...nuovi, [tipo]: e.target.value })} onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") add(); }} />
-                <button className="btn" onClick={add} disabled={!nuovi[tipo].trim()}>+</button>
-              </div>
-            </div>
-          );
-        })}
+      <div className="gestione-liste">
+        <div className="gl-testa">
+          <b>Imprese</b>
+          <span className="aiuto">Le imprese a cui sono affidate le lavorazioni, con la loro attività: servono per il quadro economico per impresa.</span>
+        </div>
+        {colonna("imp", "Imprese")}
       </div>
-    </div>
+    </>
   );
 }
 

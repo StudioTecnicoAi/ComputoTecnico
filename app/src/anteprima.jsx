@@ -236,7 +236,7 @@ export function Anteprima({ c, applica, chiudi, formatoIniziale = "pdf", scarica
         </div>
         <span className="ant-stato">{errore ? "" : !lib ? "Preparo il generatore…" : genero ? "Aggiorno…" : formato === "pdf" && pdf ? pdf.pagine + " pagine" : ""}</span>
         <span className="spazio" />
-        <button className="btn ant-lato" onClick={() => setLato((x) => !x)} aria-expanded={lato}>Aspetto</button>
+        <button className="btn ant-lato" onClick={() => setLato((x) => !x)} aria-pressed={!lato} title={lato ? "Nascondi il pannello dell'aspetto e mostra le pagine a tutta larghezza" : "Mostra di nuovo il pannello dell'aspetto"}>{lato ? "Schermo intero" : "Esci da schermo intero"}</button>
         {formato === "pdf" ? <button className="btn pieno" onClick={scaricaPdf} disabled={!pdf || genero}>Scarica PDF</button> : <button className="btn pieno" onClick={scaricaExcel} disabled={!lib}>Scarica Excel</button>}
         <button className="btn" onClick={chiudi}>Chiudi</button>
       </div>

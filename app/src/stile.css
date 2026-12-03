@@ -274,12 +274,12 @@ input.corto{width:90px}
 .gl-testa{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
 .gl-colonne{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px 18px;align-items:start}
 .gl-col{display:flex;flex-direction:column;gap:6px;min-width:0}
-.gl-col.gl-imp{grid-column:1/-1;max-width:640px}
+.gl-col.gl-imp{max-width:760px}
 .gl-col h4{margin:0;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--verde-ink)}
 .gl-col h4 small{color:var(--muted);font-weight:400}
-.gl-lista{display:grid;gap:3px;max-height:320px;overflow:auto;padding-right:2px}
-.gl-riga{display:grid;grid-template-columns:minmax(0,1fr) auto 22px 22px 22px;gap:3px;align-items:center}
-.gl-col.gl-imp .gl-riga{grid-template-columns:minmax(0,1fr) minmax(0,.8fr) auto 22px 22px 22px}
+.gl-lista{display:grid;gap:3px}
+.gl-riga{display:grid;grid-template-columns:16px minmax(0,1fr) auto 22px;gap:4px;align-items:center;border-radius:5px;position:relative}
+.gl-col.gl-imp .gl-riga{grid-template-columns:16px minmax(0,1fr) minmax(0,.8fr) auto 22px}
 .gl-riga .campo{font-size:12px;padding:3px 6px}
 .gl-riga .x{width:22px;height:22px;font-size:13px}
 .gl-riga .x:disabled{opacity:.3}
@@ -679,3 +679,12 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .scheda-dati{display:flex;flex-direction:column;gap:14px;padding-bottom:24px}
 .scheda-dati .gestione-liste{margin:0}
 button.link{color:var(--verde);text-decoration:underline;text-underline-offset:3px;padding:0;font-weight:600}
+
+/* riordino degli elenchi trascinando la maniglia */
+.gl-maniglia{cursor:grab;color:var(--muted);font-size:14px;line-height:22px;text-align:center;user-select:none;border-radius:4px}
+.gl-maniglia:hover{color:var(--ink);background:var(--verde-riga)}
+.gl-maniglia:active{cursor:grabbing}
+.gl-riga.trascinata{opacity:.45}
+.gl-riga.drop-sopra::before,.gl-riga.drop-sotto::after{content:"";position:absolute;left:0;right:0;height:2px;background:var(--acc);border-radius:2px}
+.gl-riga.drop-sopra::before{top:-3px}
+.gl-riga.drop-sotto::after{bottom:-3px}
