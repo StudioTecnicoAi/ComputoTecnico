@@ -49,14 +49,25 @@ Scarica il file `.AppImage`, rendilo eseguibile (tasto destro › Proprietà ›
 
 ## 2. Il primo computo
 
-1. **Nuovo** crea un computo vuoto con le categorie più usate (impianto di cantiere, scavi,
-   murature, …). Le modifichi da **Modifica › Categorie e imprese**.
-2. **Dati computo**: oggetto, committente, comune, data, tecnico. Vanno in copertina e nelle
-   intestazioni.
-3. Attiva **Modifica** e usa **+ Nuova voce**. Clic su una voce per aprire le righe di misura
-   (par.ug., lung., larg., H/peso). Nelle celle puoi scrivere anche espressioni come `2,5+3,40`.
-4. **Salva** (la prima volta chiede dove): il computo è un file `.computo.json` che puoi copiare,
+All'avvio ComputoTecnico mostra **I miei computi**: l'elenco dei computi che hai aperto o salvato
+su questo computer. Da qui li apri con un clic, li **scarichi** (una copia del file oppure l'Excel)
+o li **elimini** (il file va nel cestino del computer, quindi si può recuperare). Se un file è stato
+spostato o cancellato, compare come «file non trovato» e puoi toglierlo dall'elenco.
+
+1. **Nuovo computo** crea un computo vuoto e si apre sulla scheda **Dati computo**, perché si parte
+   dalle informazioni iniziali:
+   - intestazione e documento: oggetto, committente, comune, data, tecnico, codice pratica. Vanno
+     in copertina e nelle intestazioni di PDF ed Excel;
+   - **super categorie, categorie, sottocategorie e imprese**: il computo nuovo ha già le categorie
+     più usate (impianto di cantiere, scavi, murature, …). Qui le rinomini, le riordini, ne aggiungi
+     di nuove: l'ordine è quello dei capitoli nel computo e nell'Excel.
+2. Passa alla scheda **Voci** e usa **+ Nuova voce**. Il computo è sempre modificabile: clic su una
+   voce per aprire le righe di misura (par.ug., lung., larg., H/peso). Nelle celle puoi scrivere
+   anche espressioni come `2,5+3,40`.
+3. **Salva** (la prima volta chiede dove): il computo è un file `.computo.json` che puoi copiare,
    mettere in una cartella condivisa o mandare a un collega.
+4. **Chiudi** chiude il computo e torna a I miei computi; se ci sono modifiche non salvate, prima ti
+   chiede se salvarle.
 
 Se il programma si chiude prima del salvataggio, alla riapertura ti propone di **riprendere** il
 lavoro non salvato.

@@ -642,3 +642,40 @@ body.ridimensiono canvas,body.ridimensiono iframe{pointer-events:none}
 .avviso-abb.scaduto{box-shadow:0 0 0 1px var(--acc),0 8px 24px rgba(20,33,61,.18)}
 a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .pzw-azioni-riga{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+
+/* ---------- pagina iniziale «I miei computi» ---------- */
+.home-computi{flex:1;min-height:0;overflow:auto;padding:28px max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px))}
+.home-computi>*{max-width:960px;margin-left:auto;margin-right:auto}
+.home-testa{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between;margin-bottom:18px}
+.home-testa h1{font-family:var(--f-tit);font-weight:600;font-size:34px;line-height:1;margin:0 0 6px;color:var(--ink)}
+.home-testa .aiuto{margin:0}
+.home-azioni{display:flex;flex-wrap:wrap;gap:8px}
+.home-cerca{display:block;width:100%;box-sizing:border-box;margin-bottom:12px}
+.home-vuoto{border:1px dashed var(--line-2);border-radius:8px;padding:28px 20px;text-align:center;background:var(--panel)}
+.home-vuoto p{margin:4px 0}
+.home-lista{list-style:none;margin:0 auto;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--panel);overflow:visible}
+.home-voce{display:flex;align-items:center;gap:10px;padding:4px 10px 4px 4px;border-bottom:1px solid var(--line)}
+.home-voce:last-child{border-bottom:0}
+.home-apri{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;padding:10px 12px;border-radius:6px}
+.home-apri:hover:not(:disabled){background:var(--verde-riga)}
+.home-titolo{font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.home-dett{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--muted);font-family:var(--f-num)}
+.home-codice{color:var(--acc-ink)}
+.home-err{color:var(--rosso)}
+.home-nota{font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.home-voce.mancante .home-titolo{color:var(--muted)}
+.home-comandi{display:flex;gap:6px;flex-shrink:0}
+.home-menu{position:relative}
+.home-tendina{position:absolute;right:0;top:calc(100% + 4px);z-index:20;display:flex;flex-direction:column;min-width:210px;padding:4px;background:var(--panel);border:1px solid var(--line-2);border-radius:8px;box-shadow:0 8px 24px rgba(20,33,61,.16)}
+.home-tendina button{padding:8px 10px;border-radius:5px;white-space:nowrap}
+.home-tendina button:hover{background:var(--verde-riga)}
+@media (max-width:640px){
+  .home-voce{flex-wrap:wrap;padding:4px 8px 10px 4px}
+  .home-comandi{width:100%;justify-content:flex-end}
+  .home-testa h1{font-size:28px}
+}
+
+/* scheda «Dati computo»: intestazione e documento, poi gli elenchi dei capitoli */
+.scheda-dati{display:flex;flex-direction:column;gap:14px;padding-bottom:24px}
+.scheda-dati .gestione-liste{margin:0}
+button.link{color:var(--verde);text-decoration:underline;text-underline-offset:3px;padding:0;font-weight:600}

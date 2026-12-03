@@ -13,6 +13,13 @@ contextBridge.exposeInMainWorld("ctDesktop", {
   apriComputo: () => ipcRenderer.invoke("apri-computo"),
   salvaCopia: (nome, dati) => ipcRenderer.invoke("salva-copia", nome, dati),
   apriCartella: (p) => ipcRenderer.invoke("apri-cartella", p),
+  computi: {
+    elenco: () => ipcRenderer.invoke("computi-elenco"),
+    registra: (info) => ipcRenderer.invoke("computi-registra", info),
+    leggi: (percorso) => ipcRenderer.invoke("computi-leggi", percorso),
+    togli: (percorso) => ipcRenderer.invoke("computi-togli", percorso),
+    cestina: (percorso) => ipcRenderer.invoke("computi-cestina", percorso),
+  },
   prezzari: {
     elenco: () => ipcRenderer.invoke("prezzari-elenco"),
     leggi: (id) => ipcRenderer.invoke("prezzari-leggi", id),

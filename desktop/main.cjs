@@ -98,6 +98,44 @@ ipcMain.handle("salva-copia", async (_e, nome, dati) => {
   return { ok: true, percorso: r.filePath };
 });
 
+// ---------- «I miei computi»: i file aperti o salvati di recente (cartella dati dell'utente) ----------
+const fileComputi = () => path.join(DATI(), "computi.json");
+const leggiComputi = async () => { try { return JSON.parse(await fsp.readFile(fileComputi(), "utf8")); } catch { return []; } };
+const scriviComputi = async (l) => { await fsp.mkdir(DATI(), { recursive: true }); await fsp.writeFile(fileComputi(), JSON.stringify(l.slice(0, 200))); };
+// si aprono, copiano o cestinano solo i file che sono nell'elenco (mai percorsi arbitrari chiesti dalla pagina)
+const nellElenco = async (p) => (await leggiComputi()).some((x) => x.percorso === p);
+ipcMain.handle("computi-elenco", async () => {
+  const l = await leggiComputi();
+  return Promise.all(l.map(async (x) => {
+    try { const st = await fsp.stat(x.percorso); return { ...x, esiste: true, modificato: st.mtime.toISOString() }; }
+    catch { return { ...x, esiste: false }; }
+  }));
+});
+ipcMain.handle("computi-registra", async (_e, info) => {
+  const p = String(info?.percorso || "");
+  if (!path.isAbsolute(p) || !/\.json$/i.test(p)) return false;
+  const l = (await leggiComputi()).filter((x) => x.percorso !== p);
+  l.unshift({
+    percorso: p, nome: path.basename(p), oggetto: String(info.oggetto || "").slice(0, 300), codice_pratica: String(info.codice_pratica || "").slice(0, 100),
+    totale: Number(info.totale) || 0, voci: Number(info.voci) || 0, aperto: new Date().toISOString(),
+  });
+  await scriviComputi(l);
+  return true;
+});
+ipcMain.handle("computi-leggi", async (_e, p) => {
+  if (!(await nellElenco(p))) throw new Error("file non nell'elenco");
+  const dati = await fsp.readFile(p);
+  return { nome: path.basename(p), dati: dati.buffer.slice(dati.byteOffset, dati.byteOffset + dati.byteLength) };
+});
+ipcMain.handle("computi-togli", async (_e, p) => { await scriviComputi((await leggiComputi()).filter((x) => x.percorso !== p)); return true; });
+ipcMain.handle("computi-cestina", async (_e, p) => {
+  if (!(await nellElenco(p))) throw new Error("file non nell'elenco");
+  const esiste = await fsp.access(p).then(() => true, () => false);
+  if (esiste) await shell.trashItem(p); // nel cestino, non cancellato: si può recuperare
+  await scriviComputi((await leggiComputi()).filter((x) => x.percorso !== p));
+  return true;
+});
+
 // ---------- archivio dei prezzari (cartella dati dell'utente) ----------
 const fileIndice = () => path.join(DIR_PREZZARI(), "elenco.json");
 const leggiIndice = async () => { try { return JSON.parse(await fsp.readFile(fileIndice(), "utf8")); } catch { return []; } };

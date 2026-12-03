@@ -4,7 +4,9 @@ import * as K from "./calc.js";
 import { PannelloDisegno, fattoreIniziale, grezzoDa } from "./disegno.jsx";
 import * as LOC from "./locale.js";
 import { Assistente, strumentiMcp } from "./assistente.jsx";
-import { Anteprima, caricaLib } from "./anteprima.jsx";
+import { Anteprima, caricaLib, aspettoPredefinito } from "./anteprima.jsx";
+import { aspettoDi } from "./esporta/modello.js";
+import { ElencoComputi } from "./elencoComputi.jsx";
 import { GestionePrezzari } from "./importaPrezzario.jsx";
 import { CollegaAI } from "./collegaAI.jsx";
 import { aPezzi } from "./importa.js";
@@ -100,6 +102,8 @@ const FILE = LOCALE || DESKTOP;
 // versione online (app.studiotecnico.ai): dati nell'account dell'utente, AI collegata dal server MCP dell'app
 // eslint-disable-next-line no-undef
 const ONLINE = typeof __ONLINE__ !== "undefined" && __ONLINE__;
+// pagina iniziale «I miei computi»: programma desktop e versione online
+const CON_HOME = DESKTOP || ONLINE;
 
 const { fmt, CAMPI } = K;
 const ls = {
@@ -325,10 +329,10 @@ function DatiComputo({ c, applica, chiudi, codicePratica, setCodicePratica }) {
   return (
     <div className="gestione-liste dati-computo">
       <div className="gl-testa">
-        <b>Dati del computo</b>
-        <span className="aiuto">Vanno in copertina e nelle intestazioni di PDF ed Excel.</span>
+        <b>Intestazione e documento</b>
+        <span className="aiuto">Le informazioni iniziali del computo: vanno in copertina e nelle intestazioni di PDF ed Excel.</span>
         <span className="spazio" />
-        <button className="btn" onClick={chiudi}>Chiudi</button>
+        {chiudi && <button className="btn" onClick={chiudi}>Chiudi</button>}
       </div>
       <div className="dc-griglia">
         <label>Titolo del documento
@@ -394,10 +398,10 @@ function GestioneListe({ c, applica, chiudi }) {
   return (
     <div className="gestione-liste">
       <div className="gl-testa">
-        <b>Categorie e imprese del computo</b>
-        <span className="aiuto">Rinominare qui aggiorna tutte le voci. L'ordine degli elenchi è l'ordine dei capitoli nel computo e nell'Excel.</span>
+        <b>Super categorie, categorie e imprese</b>
+        <span className="aiuto">Prepara qui i capitoli prima di inserire le voci. Rinominare aggiorna tutte le voci; l'ordine degli elenchi è l'ordine dei capitoli nel computo e nell'Excel.</span>
         <span className="spazio" />
-        <button className="btn" onClick={chiudi}>Chiudi</button>
+        {chiudi && <button className="btn" onClick={chiudi}>Chiudi</button>}
       </div>
       <div className="gl-colonne">
         {TITOLI_LISTE.map(([tipo, titolo]) => {
@@ -441,7 +445,7 @@ function EditorVoce({ r, ctx }) {
         <label>Categoria<Scelta valore={v.cat} opzioni={ctx.liste.cat} vuoto="VARIE" onCambia={(t) => setNorm({ cat: t })} /></label>
         <label>Sottocategoria<Scelta valore={v.subcat} opzioni={ctx.liste.sub} vuoto="— nessuna —" onCambia={(t) => setNorm({ subcat: t })} /></label>
       </div>
-      <p className="aiuto">Gli elenchi si modificano con «Categorie e imprese» nella barra in alto.</p>
+      <p className="aiuto">Gli elenchi di categorie e imprese si modificano nella scheda «Dati computo».</p>
       <label>Descrizione<Campo area valore={v.descrizione ?? ""} onCambia={(t) => set({ descrizione: t }, "d" + i)} /></label>
       <div className="ed-azioni">
         <button className="btn" onClick={() => applica((x) => K.spostaVoce(x, i, -1))}>↑ Su</button>
@@ -751,7 +755,8 @@ function App() {
   const [attiva, setAttiva] = useState(null);
   const [cerca, setCerca] = useState("");
   const [msg, setMsg] = useState("");
-  const [modifica, setModifica] = useState(false);
+  // il computo è sempre modificabile (niente più interruttore «Modifica»)
+  const modifica = true;
   const [pendente, setPendente] = useState(null);
   const [salvo, setSalvo] = useState(false);
   const [ultimoAuto, setUltimoAuto] = useState(null);
@@ -828,7 +833,6 @@ function App() {
     handleRef.current = null;
     if (b.base && b.base !== b.json) bozzaRef.current = JSON.parse(b.json);
     setLocale({ id: "locale", nome: b.nome || "Computo", json: b.base ?? b.json, aggiornato: "b" + Date.now() });
-    setModifica(true);
   };
   const apriInput = useRef(null);
   const [fileNome, setFileNome] = useState(null);
@@ -842,6 +846,7 @@ function App() {
       if (!r.ok) return false;
       handleRef.current = r.handle;
       setFileNome(r.nome);
+      registraFile(r.handle, c);
       setLocale((d) => ({ ...(d ?? {}), id: "locale", nome: c.intestazione?.oggetto || r.nome, json: JSON.stringify(c), aggiornato: new Date().toISOString() }));
       if (auto) setUltimoAuto(new Date());
       else toast(r.scaricato ? "Scaricato " + r.nome + " (nella cartella Download)" : "Salvato " + r.nome);
@@ -910,7 +915,6 @@ function App() {
       const r = { json: JSON.stringify(v) };
       ultimo.current = "";
       setLocale({ id: "locale", nome: v.intestazione?.oggetto || file.name, json: r.json, aggiornato: new Date().toISOString() });
-      setModifica(true);
       if (FILE) setModelli({});
       toast("Aperto " + file.name + " (" + v.voci.length + " voci)" + (FILE ? "" : ": con Salva entra nell'elenco"));
       return;
@@ -925,13 +929,84 @@ function App() {
       ultimo.current = "";
       setLocale({ id: "locale", nome: v.intestazione?.oggetto || file.name, json: JSON.stringify(v), aggiornato: new Date().toISOString() });
       toast("Aperto " + file.name + (FILE ? "" : ": con Salva entra nell'elenco"));
+      if (FILE) registraFile(handleRef.current, v);
     } catch { toast("Il file non è un computo JSON valido (manca l'elenco «voci»)."); }
   };
   const nuovoComputo = () => {
     ultimo.current = "";
     if (FILE) { setBozza(null); handleRef.current = null; setFileNome(null); setModelli({}); setAttiva(null); setAperte(new Set()); }
     setLocale({ id: "locale", nome: "Nuovo computo", json: JSON.stringify(VUOTO()), aggiornato: new Date().toISOString() });
-    setModifica(true);
+    setTab("dati"); // si comincia dalle informazioni iniziali
+  };
+
+  // ---- pagina iniziale «I miei computi» (programma desktop e versione online)
+  const [home, setHome] = useState(CON_HOME);
+  const [recenti, setRecenti] = useState(null); // desktop: file aperti o salvati di recente
+  const aggiornaRecenti = useCallback(() => { if (DESKTOP) window.ctDesktop.computi.elenco().then(setRecenti, () => setRecenti([])); }, []);
+  useEffect(() => { if (home) aggiornaRecenti(); }, [home]);
+  function registraFile(percorso, x) {
+    if (!DESKTOP || typeof percorso !== "string") return;
+    let totale = 0;
+    try { totale = K.totale(K.calcola(K.normalizza(x))); } catch {}
+    window.ctDesktop.computi.registra({ percorso, oggetto: x?.intestazione?.oggetto, codice_pratica: x?.codice_pratica, totale, voci: x?.voci?.length }).catch(() => {});
+  }
+  // chiude il computo (chiedendo prima di salvare le modifiche) e torna all'elenco
+  const chiudi = () => seSalvato(() => { carica(base); setAttiva(null); setAperte(new Set()); setHome(true); });
+  const entra = (fn) => async (...a) => { await fn(...a); setHome(false); };
+  const vociHome = useMemo(() => (DESKTOP
+    ? (recenti ?? []).map((x) => ({ chiave: x.percorso, percorso: x.percorso, titolo: x.oggetto || x.nome, codice: x.codice_pratica, totale: x.totale, quando: x.modificato || x.aperto, nota: x.percorso, mancante: !x.esiste }))
+    : lista.map((d) => ({ chiave: d.id, id: d.id, titolo: d.nome, codice: d.codice_pratica, totale: d.totale, quando: d.aggiornato, json: d.json }))), [recenti, lista]);
+  const testoDi = async (v) => (DESKTOP ? new TextDecoder().decode((await window.ctDesktop.computi.leggi(v.percorso)).dati) : v.json);
+  const nomeDi = (v, x) => (x?.nome_file || v.titolo || "computo").replace(/[\\/:*?"<>|]+/g, " ").trim();
+  const azioniHome = {
+    apri: async (v) => {
+      setTab("computo");
+      if (!DESKTOP) { scegli(v.id); setHome(false); return; }
+      try {
+        const r = await window.ctDesktop.computi.leggi(v.percorso);
+        await apriComputo(new File([r.dati], r.nome), v.percorso);
+        setHome(false);
+      } catch { toast("Non riesco ad aprire " + v.percorso); aggiornaRecenti(); }
+    },
+    json: async (v) => {
+      try {
+        const t = await testoDi(v);
+        if (DESKTOP) await scarica(v.percorso.split(/[\\/]/).pop(), new Blob([t], { type: "application/json" }));
+        else await scarica(nomeDi(v, null) + ".json", new Blob([JSON.stringify(JSON.parse(t), null, 2)], { type: "application/json" }));
+      } catch (e) { toast("Scaricamento non riuscito: " + (e?.message || e)); }
+    },
+    excel: async (v) => {
+      try {
+        const x = JSON.parse(await testoDi(v));
+        delete x._disegni_dati;
+        const cx = K.normalizza(x);
+        const lib = await caricaLib();
+        const r = await lib.generaExcel(cx, aspettoDi(cx, aspettoPredefinito()));
+        await scarica(r.nome + ".xlsx", new Blob([r.xlsx], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+      } catch (e) { toast("Excel non riuscito: " + (e?.message || e)); }
+    },
+    elimina: async (v) => {
+      if (DESKTOP) {
+        try {
+          if (v.mancante) await window.ctDesktop.computi.togli(v.percorso);
+          else {
+            if (!confirm(`Spostare nel cestino il file «${v.titolo}»?\n${v.percorso}\n\nPotrai recuperarlo dal cestino del computer.`)) return;
+            await window.ctDesktop.computi.cestina(v.percorso);
+            if (handleRef.current === v.percorso) { handleRef.current = null; setFileNome(null); }
+            toast("File spostato nel cestino");
+          }
+        } catch (e) { toast("Non riesco a eliminarlo: " + (e?.message || e)); }
+        aggiornaRecenti();
+        return;
+      }
+      if (!confirm(`Eliminare il computo «${v.titolo}»?\nNon si può annullare: se vuoi tenerne una copia, scaricalo prima.`)) return;
+      try {
+        await dbRef.current?.col.doc(v.id).delete();
+        if (selId === v.id) { setSelId(null); ls.set("cdwg-sel", ""); }
+        toast("Computo eliminato");
+      } catch { toast("Eliminazione non riuscita: riprova."); }
+    },
+    mostra: DESKTOP ? (v) => window.ctDesktop.apriCartella(v.percorso) : undefined,
   };
 
   // ---- disegni
@@ -1024,7 +1099,6 @@ function App() {
       const y = { ...x, disegni: ds.some((d) => d.id === id) ? ds.map((d) => (d.id === id ? voce : d)) : [...ds, voce] };
       return sostituisci ? ricalcola(y, id, m)[0] : y;
     });
-    if (!modifica) setModifica(true);
     const persiN = sostituisci ? ricalcola({ ...c, disegni: (c.disegni ?? []).map((d) => (d.id === id ? voce : d)) }, id, m)[2] : 0;
     toast(`${file.name}: ${m.ents.length} entità, ${m.layers.filter((l) => l.usato).length} layer` + (sostituisci ? " · misure collegate ricalcolate" + (persiN ? ` · ${persiN} ${persiN === 1 ? "riga ha" : "righe hanno"} elementi non più presenti (segnate «DWG ⚠»)` : "") : ""));
     // salva il disegno convertito tra i file dell'artifact, per riaprirlo con il computo
@@ -1065,7 +1139,6 @@ function App() {
     if (!r) return;
     applica((x) => K.aggiungiMisure(x, r.idx, righe));
     setAperte((a) => new Set([...a, r.v.id]));
-    if (!modifica) setModifica(true);
     toast(`Inserite ${righe.length} ${righe.length === 1 ? "riga" : "righe"} nella voce ${r.n}`);
   };
   const mostraDwg = (d, vid) => {
@@ -1079,6 +1152,7 @@ function App() {
   useEffect(() => {
     const kd = (e) => {
       if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+      if (home) return; // nell'elenco dei computi non c'è un computo aperto su cui agire
       const mod = e.ctrlKey || e.metaKey;
       if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? ripeti() : annulla(); }
       if (mod && e.key.toLowerCase() === "y") { e.preventDefault(); ripeti(); }
@@ -1107,8 +1181,6 @@ function App() {
   };
   const liste = useMemo(() => (c ? { sup: K.lista(c, "sup"), cat: K.lista(c, "cat"), sub: K.lista(c, "sub"), imp: K.lista(c, "imp") } : { sup: [], cat: [], sub: [], imp: [] }), [c]);
   const [catNuova, setCatNuova] = useState("");
-  const [listeAperte, setListeAperte] = useState(false);
-  const [datiAperti, setDatiAperti] = useState(false);
   const [salVista, setSalVista] = useState(null);
   const [editor, setEditor] = useState(new Set());
   const toggleEditor = (id, on) => {
@@ -1219,7 +1291,6 @@ function App() {
   };
   const dopoInserimento = (nid, campi) => {
     setTimeout(() => { setAperte((a) => new Set([...a, nid])); setAttiva(nid); }, 0);
-    if (!modifica) setModifica(true);
     toast("Aggiunta " + campi.tariffa + " dal prezzario " + campi.rif_prezzario.nome);
   };
   const posPerCat = (x, cat) => {
@@ -1255,7 +1326,6 @@ function App() {
     const r = rs.find((x) => x.v.id === attiva);
     if (!r) return;
     applica((x) => K.setVoce(x, r.idx, campi));
-    if (!modifica) setModifica(true);
     toast("Voce " + r.n + " aggiornata con " + campi.tariffa);
   };
   const vaiACapitolo = (chiave) => {
@@ -1279,43 +1349,56 @@ function App() {
     <div className={"app vista-" + vista + (FILE ? "" : " con-cmd")}>
       <header className="testata">
         <div className="marchio"><Marchio /><span>Computo<span className="piu">Tecnico</span></span></div>
-        {FILE ? (
+        {home ? (
           <>
+            <input ref={apriInput} type="file" hidden accept=".json,.xlsm,.xlsx,application/json" onChange={(e) => { entra(apriComputo)(e.target.files?.[0]); e.target.value = ""; }} />
+            {DESKTOP && <button className="btn btn-ai" onClick={() => setCollega(true)}><span className={"pallino" + (aiAttiva ? " on" : "")} aria-hidden="true" />Collega AI</button>}
+            {ONLINE && <a className="btn btn-ai" href="/collega"><span className={"pallino" + (aiAttiva ? " on" : "")} aria-hidden="true" />Collega AI</a>}
+            {ONLINE && <a className="btn" href="/account">Account</a>}
+          </>
+        ) : FILE ? (
+          <>
+            {CON_HOME && <button className="btn" onClick={chiudi} title="Chiudi il computo e torna a I miei computi">Chiudi</button>}
             <span className="file-locale" title={fileNome ? "File progetto: " + fileNome : "Progetto non ancora salvato su file"}>
               <span className="lbl">{DESKTOP ? "File" : "Locale"}</span> {fileNome || "computo non salvato"}{sporco ? " •" : ""}
             </span>
-            <button className="btn" onClick={() => seSalvato(nuovoComputo)}>Nuovo</button>
-            <button className="btn" onClick={() => seSalvato(async () => { const r = await LOC.apriConPicker(); if (r?.file) apriComputo(r.file, r.handle); else if (!r) apriInput.current?.click(); })}>Apri…</button>
+            {!CON_HOME && <button className="btn" onClick={() => seSalvato(nuovoComputo)}>Nuovo</button>}
+            {!CON_HOME && <button className="btn" onClick={() => seSalvato(async () => { const r = await LOC.apriConPicker(); if (r?.file) apriComputo(r.file, r.handle); else if (!r) apriInput.current?.click(); })}>Apri…</button>}
             <input ref={apriInput} type="file" hidden accept=".json,.xlsm,.xlsx,application/json" onChange={(e) => { apriComputo(e.target.files?.[0]); e.target.value = ""; }} />
             <button className="btn" onClick={() => salva(true)} disabled={!c || salvo}>Salva con nome…</button>
             {DESKTOP && <button className="btn btn-ai" onClick={() => setCollega(true)}><span className={"pallino" + (aiAttiva ? " on" : "")} aria-hidden="true" />Collega AI</button>}
           </>
         ) : (
           <>
+        {CON_HOME && <button className="btn" onClick={chiudi} title="Chiudi il computo e torna a I miei computi">Chiudi</button>}
+        {CON_HOME ? (
+          <span className="file-locale" title={doc?.nome}><span className="lbl">Computo</span> {(c?.codice_pratica ? c.codice_pratica + " · " : "") + (doc?.id === "locale" ? (doc?.nome || "Nuovo computo") + " (non salvato)" : doc?.nome || "")}{sporco ? " •" : ""}</span>
+        ) : (
         <select className="campo sel-computo" value={doc?.id ?? ""} onChange={(e) => cambia(e.target.value)} aria-label="Computo">
           {stato === "attesa" && <option value="">Carico i computi…</option>}
           {locale && <option value="locale">{locale.nome} (non salvato)</option>}
           {lista.map((d) => <option key={d.id} value={d.id}>{(d.codice_pratica ? d.codice_pratica + " · " : "") + d.nome}</option>)}
           {stato !== "attesa" && !lista.length && !locale && <option value="">Nessun computo salvato</option>}
         </select>
-        <button className="btn" onClick={nuovoComputo}>Nuovo</button>
-        <label className="btn file-btn">Apri JSON / Excel<input type="file" accept=".json,.xlsm,.xlsx,application/json" onChange={(e) => { apriComputo(e.target.files?.[0]); e.target.value = ""; }} /></label>
+        )}
+        {!CON_HOME && <button className="btn" onClick={nuovoComputo}>Nuovo</button>}
+        {!CON_HOME && <label className="btn file-btn">Apri JSON / Excel<input type="file" accept=".json,.xlsm,.xlsx,application/json" onChange={(e) => { apriComputo(e.target.files?.[0]); e.target.value = ""; }} /></label>}
         {ONLINE && <a className="btn btn-ai" href="/collega"><span className={"pallino" + (aiAttiva ? " on" : "")} aria-hidden="true" />Collega AI</a>}
         {ONLINE && <a className="btn" href="/account">Account</a>}
           </>
         )}
         <span className="spazio" />
-        <div className="tabs" role="tablist" aria-label="Vista">
+        {!home && <div className="tabs" role="tablist" aria-label="Vista">
           {[["computo", "Computo"], ["entrambi", "Computo + disegno/prezzario"], ["disegno", "Disegno/prezzario"]].map(([k, n]) => (
             <button key={k} role="tab" aria-selected={vista === k} onClick={() => setVista(k)}>{n}</button>
           ))}
-        </div>
+        </div>}
       </header>
 
       {FILE && bozza && (
         <div className="avviso bozza">
           <span>C'è un lavoro dell'ultima sessione{bozza.fileNome ? " (" + bozza.fileNome + ")" : bozza.nome ? " (" + bozza.nome + ")" : ""} {DESKTOP ? " non salvato." : " rimasto nel browser."}</span>
-          <button className="btn pieno" onClick={riprendiBozza}>Riprendi</button>
+          <button className="btn pieno" onClick={() => { riprendiBozza(); setHome(false); }}>Riprendi</button>
           <button className="btn" onClick={() => setBozza(null)}>Inizia da vuoto</button>
         </div>
       )}
@@ -1328,6 +1411,18 @@ function App() {
         </div>
       )}
 
+      {home ? (
+        <ElencoComputi
+          voci={vociHome}
+          caricamento={DESKTOP ? recenti === null : stato === "attesa"}
+          desktop={DESKTOP}
+          azioni={azioniHome}
+          nuovo={() => { nuovoComputo(); setHome(false); }}
+          importa={DESKTOP
+            ? <button className="btn" onClick={async () => { const r = await LOC.apriConPicker(); if (r?.file) entra(apriComputo)(r.file, r.handle); }}>Apri un file…</button>
+            : <label className="btn file-btn">Importa JSON / Excel<input type="file" accept=".json,.xlsm,.xlsx,application/json" onChange={(e) => { entra(apriComputo)(e.target.files?.[0]); e.target.value = ""; }} /></label>}
+        />
+      ) : (
       <div className="corpo" ref={corpoRef} style={vista === "entrambi" ? { gridTemplateColumns: `minmax(0,${100 - quotaDestra}fr) 8px minmax(0,${quotaDestra}fr)` } : undefined}>
         <main className="col-computo">
           {!c ? (
@@ -1354,6 +1449,7 @@ function App() {
               </div>
               <div className="barra-strumenti">
                 <div className="tabs" role="tablist">
+                  <button role="tab" aria-selected={tab === "dati"} onClick={() => setTab("dati")}>Dati computo</button>
                   <button role="tab" aria-selected={tab === "computo"} onClick={() => setTab("computo")}>Voci</button>
                   <button role="tab" aria-selected={tab === "quadro"} onClick={() => setTab("quadro")}>Quadro</button>
                 </div>
@@ -1372,8 +1468,6 @@ function App() {
                     <button className="btn" title="Chiudi tutte le voci" onClick={() => setAperte(new Set())}>Riduci tutto</button>
                   </span>
                 )}
-                <button className={"btn" + (datiAperti ? " interruttore on" : "")} onClick={() => setDatiAperti((x) => !x)} aria-pressed={datiAperti}>Dati computo</button>
-                <button className={"btn interruttore" + (modifica ? " on" : "")} aria-pressed={modifica} onClick={() => setModifica((x) => !x)}>{modifica ? "Modifica attiva" : "Modifica"}</button>
                 <button className="btn" onClick={annulla} disabled={!s?.past.length} title="Annulla (Ctrl+Z)">↶</button>
                 <button className="btn" onClick={ripeti} disabled={!s?.future.length} title="Ripeti (Ctrl+Y)">↷</button>
                 <button className={"btn" + (daSalvare ? " pieno" : "")} onClick={() => salva()} disabled={salvo || !daSalvare} title="Salva (Ctrl+S)">{salvo ? "Salvo…" : daSalvare ? "Salva" : "Salvato"}</button>
@@ -1384,7 +1478,13 @@ function App() {
                   <button className="btn" onClick={() => esporta("json")}>JSON</button>
                 </span>
               </div>
-              {tab === "quadro" ? <Quadro c={c} rs={rs} salVista={salK} setSalVista={setSalVista} applica={applica} modifica={modifica} /> : (
+              {tab === "dati" ? (
+                <div className="scheda-dati">
+                  <DatiComputo c={c} applica={applica} codicePratica={c.codice_pratica ?? doc?.codice_pratica} setCodicePratica={(t) => applica((x) => ({ ...x, codice_pratica: t }), "cp")} />
+                  <GestioneListe c={c} applica={applica} />
+                  <p className="suggerimento">Quando i dati sono pronti passa a <button className="link" onClick={() => setTab("computo")}>Voci</button> per inserire le lavorazioni.</p>
+                </div>
+              ) : tab === "quadro" ? <Quadro c={c} rs={rs} salVista={salK} setSalVista={setSalVista} applica={applica} modifica={modifica} /> : (
                 <>
                   {modifica && (
                     <div className="barra-modifica">
@@ -1394,17 +1494,15 @@ function App() {
                           {[...new Set([...liste.cat, catScelta])].map((x) => <option key={x} value={x}>{x}</option>)}
                         </select>
                       </label>
-                      <button className={"btn" + (listeAperte ? " interruttore on" : "")} onClick={() => setListeAperte((x) => !x)}>Categorie e imprese</button>
+                      <button className="btn" onClick={() => setTab("dati")} title="Modifica gli elenchi nella scheda Dati computo">Categorie e imprese</button>
                       <span className={"stato" + (sporco && !puoAuto ? " sporco" : "")}>{sporco ? (puoAuto ? "Salvataggio automatico…" : "Modifiche non salvate") : ultimoAuto ? "Salvato automaticamente alle " + ultimoAuto.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }) : "Nessuna modifica"}</span>
                     </div>
                   )}
-                  {datiAperti && <DatiComputo c={c} applica={applica} chiudi={() => setDatiAperti(false)} codicePratica={c.codice_pratica ?? doc?.codice_pratica} setCodicePratica={(t) => applica((x) => ({ ...x, codice_pratica: t }), "cp")} />}
-                  {modifica && listeAperte && <GestioneListe c={c} applica={applica} chiudi={() => setListeAperte(false)} />}
                   <p className="suggerimento">Clicca una voce per aprirla e renderla <b>attiva</b>: le quantità misurate sul disegno vanno in quella voce.</p>
                   <div className={"tabella" + (est ? "" : " metrico")}>
                     <div className="intest"><span>N. / Tariffa</span><span>Designazione</span><span className="c-q">Quantità</span>{est && <span className="c-p">Prezzo</span>}{est && <span className="c-i">Importo</span>}</div>
                     {alb.map((g) => <Gruppo key={g.nome} g={g} liv={0} path={[g.nome]} ctx={ctx} />)}
-                    {!rs.length && <p className="vuoto">Il computo è vuoto. {modifica ? "Usa «+ Nuova voce» per aggiungere la prima voce." : "Attiva Modifica per aggiungere voci."}</p>}
+                    {!rs.length && <p className="vuoto">Il computo è vuoto. Usa «+ Nuova voce» per aggiungere la prima voce.</p>}
                     {est && <div className="chiusura"><span>TOTALE</span><b>€ {fmt(tot)}</b></div>}
                   </div>
                 </>
@@ -1438,6 +1536,7 @@ function App() {
           </div>
         </aside>
       </div>
+      )}
       {ONLINE && <AvvisoAbbonamento />}
       {!FILE && !ONLINE && c && <Assistente c={c} voceAttiva={voceAttiva} getC={getC} setC={setC} docId={doc?.id} sorgente={sorgentePrezzari} prezzari={prezzari} />}
       {drag?.x != null && <div className="fantasma" style={{ left: drag.x + 12, top: drag.y + 8 }}>{drag.etichetta}</div>}
