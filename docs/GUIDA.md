@@ -115,6 +115,27 @@ un'AI sul computer, puoi collegarla: legge il computo aperto e lo modifica con g
 che useresti tu (aggiungere voci e misure, cercare nei prezzari, cambiare l'aspetto della stampa…).
 Le modifiche si vedono subito e si annullano con **Ctrl+Z** (⌘Z sul Mac). Il salvataggio resta a te.
 
+### Come funziona: dove si scrive
+
+In ComputoTecnico **non c'è una chat**. Scrivi nella chat della tua app di AI (per esempio Claude
+Desktop), come faresti per qualsiasi altra domanda. L'AI, grazie al collegamento MCP, usa gli
+strumenti di ComputoTecnico e le modifiche compaiono nel programma, sul computo aperto.
+
+```
+Tu scrivi in Claude  ──►  Claude usa gli strumenti di ComputoTecnico  ──►  il computo si aggiorna a schermo
+```
+
+- **Programma desktop** (questa guida): ComputoTecnico deve essere **aperto**, con il computo su cui
+  lavorare. L'AI lavora proprio su quello che vedi.
+- **Versione online** ([app.studiotecnico.ai](https://app.studiotecnico.ai), in abbonamento): l'AI
+  lavora sui computi salvati nel tuo account, anche **a programma chiuso** e anche dall'app di Claude
+  sul telefono. Le istruzioni per collegarla sono nella pagina **Collega** dell'app.
+- L'AI la paghi tu, con il tuo abbonamento (per esempio a Claude): ComputoTecnico non ha costi di AI.
+
+> **E DDScomputo?** È la versione di prova nata come *artifact* dentro claude.ai: lì la chat è
+> **dentro** il programma, perché la pagina gira già all'interno di Claude. ComputoTecnico invece è un
+> programma a sé, quindi la chat resta nell'app di Claude e il collegamento passa da MCP.
+
 ### Con Claude Desktop
 
 1. Installa Claude Desktop da [claude.ai/download](https://claude.ai/download) e accedi.

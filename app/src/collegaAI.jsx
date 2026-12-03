@@ -31,6 +31,7 @@ export function CollegaAI({ chiudi, toast }) {
             {info.ultimaChiamata ? "AI collegata: ultima richiesta alle " + new Date(info.ultimaChiamata.quando).toLocaleTimeString("it-IT") + " (" + info.ultimaChiamata.nome + ")" : info.configurato ? "Claude Desktop è configurato: in attesa della prima richiesta" : "Nessuna AI collegata"}
           </p>
           <p className="aiuto">ComputoTecnico non contiene un'intelligenza artificiale e non invia i tuoi computi a nessuno. Puoi collegare l'AI che usi già, con il tuo abbonamento: lei legge il computo aperto qui e lo modifica con gli stessi comandi che useresti tu. Le modifiche si vedono subito, si annullano con {mac ? "⌘Z" : "Ctrl+Z"} e il file lo salvi tu.</p>
+          <p className="aiuto"><b>Dove si scrive:</b> non in questa finestra. Scrivi nella chat della tua app di AI (per esempio Claude Desktop), con ComputoTecnico aperto sul computo: l'AI usa gli strumenti di ComputoTecnico e tu vedi le modifiche comparire qui.</p>
         </section>
 
         <section className="pzw-sez">
