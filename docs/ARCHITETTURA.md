@@ -38,6 +38,9 @@ app/src/          interfaccia e logica (stesso codice per desktop e online)
   calc.js           calcoli del computo (misure, importi, SAL) — puro, senza interfaccia
   prezzariodati.js  ricerca e lettura prezzari — puro, usato anche sul server
   strumenti.js      gli strumenti per l'AI (nome, descrizione, schema, esecuzione) — condivisi
+  strumentiDisegno.js  strumenti per l'AI sul disegno (leggi, misura, righe collegate, apri da disco)
+  misureDisegno.js  calcoli sul modello del disegno (aree, lunghezze, regole) — puro, usato anche sul server
+  elencoComputi.jsx pagina iniziale «I miei computi»
   importa.js        importatori: Excel/CSV, XML DEI, SQLite, JSON
   esporta/          PDF ed Excel (caricati solo quando servono)
   dwgworker.js      lettura DWG/DXF in un Web Worker
@@ -48,6 +51,7 @@ desktop/
   main.cjs          processo principale di Electron
   preload.cjs       ponte sicuro tra interfaccia e sistema (window.ctDesktop)
   mcp.cjs           server MCP che lanciano Claude Desktop & co.
+  aggiornamenti.cjs controllo e installazione degli aggiornamenti dalle release di GitHub
 scripts/build.mjs   build di tutte le uscite
 build/              icone degli installatori
 .github/workflows/rilascio.yml   build e rilascio automatico
@@ -113,6 +117,9 @@ Comandi: `npm run desktop` (prova), `npm run pacchetto:win|mac|linux` (installat
   `-linux-x86_64.AppImage`): il sito li scarica con
   `github.com/<org>/<repo>/releases/latest/download/<nome>`, quindi i link non cambiano tra una versione e l'altra.
 - Per una nuova versione basta alzare `version` in `package.json` e pubblicare su `main`.
+- Dalla 0.1.2 il programma controlla da solo le release (all'avvio, una volta al giorno, e da Aiuto ›
+  Verifica aggiornamenti): su Windows scarica l'installatore e lo esegue in silenzio, su Linux sostituisce
+  l'AppImage, sul Mac (app non firmata, niente aggiornamento automatico di sistema) scarica e apre il .dmg.
 - Gli installatori non sono firmati: Windows mostra "PC protetto" e il Mac chiede "Apri comunque".
   La guida spiega i passaggi. Per toglierli servono un certificato di firma Windows e un account Apple Developer.
 
@@ -124,6 +131,8 @@ Comandi: `npm run desktop` (prova), `npm run pacchetto:win|mac|linux` (installat
   invece che sul computo aperto a schermo; i client si collegano con OAuth.
 - Limite da ricordare: il server gira su Cloudflare Workers (128 MB di memoria, niente file system), quindi i
   dati grandi (prezzari) sono divisi in un indice leggero più parti per capitolo caricate solo quando servono.
+- Il server non sa leggere i DWG: quando l'utente apre un disegno nell'app, il modello già convertito (JSON
+  compresso) va tra i suoi file privati con un record `Disegno`; gli strumenti sul disegno lo leggono da lì.
 
 ## 8. Ricetta per una nuova app dello stesso tipo
 
