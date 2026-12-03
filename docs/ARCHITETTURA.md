@@ -1,0 +1,141 @@
+# Architettura di ComputoTecnico (programma desktop)
+
+Descrizione pensata per riusare lo stesso schema in altre app per studi tecnici:
+un programma desktop gratuito, che lavora sui file dell'utente, con l'AI dell'utente collegata via MCP,
+e la stessa interfaccia riutilizzabile per una versione online in abbonamento.
+
+## 1. L'idea di fondo
+
+- **Un solo codice di interfaccia** (React) per tre destinazioni: programma desktop (Electron), versione online
+  (servita da un'app Base44) e, all'inizio, un artifact di claude.ai. Cambia solo il modo in cui si leggono
+  e salvano i dati.
+- **La logica sta fuori dall'interfaccia**, in moduli JavaScript puri (calcoli, prezzari, strumenti per l'AI):
+  così la stessa logica gira nel browser, nel programma desktop e sul server della versione online.
+- **I dati restano all'utente**: nel desktop i computi sono file sul suo disco, i disegni si leggono in locale,
+  niente account e niente server nostri.
+- **L'AI è dell'utente**: non integriamo un modello. Esponiamo strumenti via MCP (Model Context Protocol) e
+  l'utente collega Claude Desktop, Cursor o un'altra app compatibile. Nessun costo di AI per noi.
+
+## 2. Tecnologie
+
+| Parte | Scelta | Perché |
+|---|---|---|
+| Interfaccia | React 18, CSS scritto a mano, nessun framework UI | leggera, nessuna dipendenza da piattaforma |
+| Build | esbuild con uno script (`scripts/build.mjs`), niente Vite/webpack | veloce, un file di configurazione, più uscite |
+| Programma desktop | Electron 45 | stesso codice web, accesso a file e processi locali |
+| Installatori | electron-builder 26 (NSIS per Windows, DMG per Mac, AppImage per Linux) | un solo comando per i tre sistemi |
+| Disegni DWG | `@mlightcad/libredwg-web` (WebAssembly) in un Web Worker | legge i DWG nel browser, senza server né AutoCAD |
+| Esportazioni | jsPDF + jspdf-autotable, ExcelJS, pdf.js (anteprima), sql.js (prezzari SQLite) | tutto lato client |
+| Caratteri | file TTF/WOFF2 inclusi nel pacchetto | niente Google Fonts: funziona offline, nessuna chiamata esterna |
+| Rilascio | GitHub Actions su Windows, Mac e Linux | installatori costruiti e pubblicati in automatico |
+| Licenza | GPL-3.0-or-later | open source; componenti di terzi elencati nel README |
+
+## 3. Struttura del repository
+
+```
+app/src/          interfaccia e logica (stesso codice per desktop e online)
+  app.jsx           componente principale; legge i flag DESKTOP / ONLINE / LOCALE
+  calc.js           calcoli del computo (misure, importi, SAL) — puro, senza interfaccia
+  prezzariodati.js  ricerca e lettura prezzari — puro, usato anche sul server
+  strumenti.js      gli strumenti per l'AI (nome, descrizione, schema, esecuzione) — condivisi
+  importa.js        importatori: Excel/CSV, XML DEI, SQLite, JSON
+  esporta/          PDF ed Excel (caricati solo quando servono)
+  dwgworker.js      lettura DWG/DXF in un Web Worker
+  locale.js         salvataggio nel browser / file (versione senza server)
+  online.js         adattatore per la versione online (dati su Base44)
+  server/mcpOnline.js  gli strumenti MCP impacchettati per il server della versione online
+desktop/
+  main.cjs          processo principale di Electron
+  preload.cjs       ponte sicuro tra interfaccia e sistema (window.ctDesktop)
+  mcp.cjs           server MCP che lanciano Claude Desktop & co.
+scripts/build.mjs   build di tutte le uscite
+build/              icone degli installatori
+.github/workflows/rilascio.yml   build e rilascio automatico
+docs/               guida utente, immagini, file d'esempio
+```
+
+## 4. Come si collegano i pezzi nel programma desktop
+
+```
+┌──────────── ComputoTecnico (Electron) ─────────────┐
+│  Finestra (React, servita da app:// = cartella dist)│
+│        │ window.ctDesktop (preload, contextBridge)  │
+│        ▼                                            │
+│  Processo principale (main.cjs)                     │
+│   - dialoghi Apri/Salva, file .computo.json         │
+│   - prezzari in userData/prezzari                   │
+│   - piccolo server HTTP su 127.0.0.1 (porta casuale,│
+│     chiave segreta in userData/mcp.json)            │
+└───────────────▲─────────────────────────────────────┘
+                │ HTTP locale con chiave
+┌───────────────┴──────────┐        stdio (JSON-RPC MCP)
+│ desktop/mcp.cjs          │◄──────────────────────── Claude Desktop / Cursor / …
+│ (lo avvia l'app dell'AI) │
+└──────────────────────────┘
+```
+
+**Sicurezza della finestra.** `contextIsolation: true`, `sandbox: true`, nessun accesso a Node dalla pagina.
+La pagina vede solo le funzioni esposte dal preload (`salvaComputo`, `apriComputo`, `prezzari.*`, `mcp.*`).
+L'interfaccia è servita con un protocollo proprio `app://` registrato come sicuro, invece di `file://`:
+così funzionano fetch, Web Worker e WebAssembly come su un sito.
+
+**Come funziona MCP sul desktop.**
+1. All'avvio l'interfaccia registra i suoi strumenti (da `strumenti.js`) presso il processo principale.
+2. Il processo principale apre un server HTTP solo su `127.0.0.1`, porta casuale, e scrive porta e chiave in
+   `userData/mcp.json`.
+3. Claude Desktop avvia `mcp.cjs` usando **lo stesso eseguibile del programma** con
+   `ELECTRON_RUN_AS_NODE=1`: non serve installare Node. `mcp.cjs` legge porta e chiave e inoltra ogni
+   chiamata al programma aperto.
+4. L'AI lavora sul computo **visibile a schermo**: le modifiche compaiono subito e si annullano con Ctrl+Z.
+5. Il pulsante **"Collega AI"** scrive da solo la voce nel `claude_desktop_config.json` dell'utente.
+
+`mcp.cjs` è escluso dall'archivio asar (`asarUnpack`), perché un processo esterno deve poterlo eseguire.
+
+## 5. Build
+
+`scripts/build.mjs` produce, con esbuild:
+- `dist/app.js` + `index.html`: l'interfaccia (un solo file IIFE);
+- `dist/dwg/worker.js` + il file `.wasm`: il lettore DWG;
+- `dist/lib/esporta.js`: le librerie pesanti (PDF, Excel, pdf.js, sql.js), caricate solo quando si esporta;
+- `dist/font/`: i caratteri;
+- `dist-server/mcpOnline.js`: gli strumenti MCP per il server della versione online.
+
+Con le variabili `ONLINE=1 OUT=dist-online` lo stesso build produce la versione online: il flag `__ONLINE__`
+attiva `online.js`, che offre all'interfaccia la stessa interfaccia dati ma salvando su Base44.
+
+Comandi: `npm run desktop` (prova), `npm run pacchetto:win|mac|linux` (installatori), `npm run online`.
+
+## 6. Rilascio
+
+- Il workflow GitHub `rilascio.yml` costruisce gli installatori su `windows-latest`, `macos-latest` e
+  `ubuntu-latest` e, se la release `v<versione di package.json>` non esiste, la crea e allega i file.
+- I nomi dei file sono fissi (`ComputoTecnico-win-x64.exe`, `-mac-arm64.dmg`, `-mac-x64.dmg`,
+  `-linux-x86_64.AppImage`): il sito li scarica con
+  `github.com/<org>/<repo>/releases/latest/download/<nome>`, quindi i link non cambiano tra una versione e l'altra.
+- Per una nuova versione basta alzare `version` in `package.json` e pubblicare su `main`.
+- Gli installatori non sono firmati: Windows mostra "PC protetto" e il Mac chiede "Apri comunque".
+  La guida spiega i passaggi. Per toglierli servono un certificato di firma Windows e un account Apple Developer.
+
+## 7. Versione online (stesso codice)
+
+- L'app Base44 (TanStack Start, su Cloudflare Workers) serve il programma in `/app/` copiando `dist-online`.
+- Account, abbonamento (Stripe), prezzari regionali, voucher ed email sono nell'app Base44.
+- Il server MCP online usa gli stessi strumenti (`mcpOnline.js`), ma lavora sui computi salvati nell'account
+  invece che sul computo aperto a schermo; i client si collegano con OAuth.
+- Limite da ricordare: il server gira su Cloudflare Workers (128 MB di memoria, niente file system), quindi i
+  dati grandi (prezzari) sono divisi in un indice leggero più parti per capitolo caricate solo quando servono.
+
+## 8. Ricetta per una nuova app dello stesso tipo
+
+1. Copia lo scheletro: `scripts/build.mjs`, `desktop/` (main, preload, mcp), `rilascio.yml`, la sezione
+   `build` di `package.json`. Cambia `appId`, `productName`, icone.
+2. Scrivi la **logica in moduli puri** (come `calc.js`): niente React, niente accesso a file.
+3. Definisci gli **strumenti per l'AI in un solo file** (come `strumenti.js`): nome, descrizione chiara,
+   schema dei parametri, funzione. Uno strumento di lettura che restituisce anche le "regole di lavoro"
+   per l'AI, da chiamare per primo, rende l'AI molto più affidabile.
+4. L'interfaccia accede ai dati solo tramite un **adattatore** (`window.ctDesktop` sul desktop, `online.js`
+   online): così la stessa interfaccia gira ovunque.
+5. Tieni le **librerie pesanti in un bundle separato** caricato su richiesta, e il lavoro lento (lettura file
+   grandi) in un Web Worker.
+6. Includi i caratteri nel pacchetto e non chiamare servizi esterni: il programma deve funzionare offline.
+7. Pubblica con il workflow: alzi la versione, fai il push, gli installatori arrivano sulla pagina Release.
