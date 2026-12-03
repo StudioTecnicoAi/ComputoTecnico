@@ -4,6 +4,7 @@ import * as K from "./calc.js";
 import { PannelloDisegno, fattoreIniziale, grezzoDa } from "./disegno.jsx";
 import * as LOC from "./locale.js";
 import { Assistente, strumentiMcp } from "./assistente.jsx";
+import { strumentiDisegno } from "./strumentiDisegno.js";
 import { Anteprima, caricaLib, aspettoPredefinito } from "./anteprima.jsx";
 import { aspettoDi } from "./esporta/modello.js";
 import { ElencoComputi } from "./elencoComputi.jsx";
@@ -1258,7 +1259,11 @@ function App() {
   voceRef.current = voceAttiva;
   useEffect(() => {
     if (!DESKTOP) return;
-    const tools = strumentiMcp({ getC, setC, avviso: (t) => toast("AI collegata: " + t), sorgente: sorgentePrezzari, prezzari, voceAttiva: () => voceRef.current });
+    const avviso = (t) => toast("AI collegata: " + t);
+    const tools = [
+      ...strumentiMcp({ getC, setC, avviso, sorgente: sorgentePrezzari, prezzari, voceAttiva: () => voceRef.current }),
+      ...strumentiDisegno({ getC, setC, avviso, getModelli: () => modelliRef.current }),
+    ];
     window.ctDesktop.mcp.registra(tools.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })));
     return window.ctDesktop.mcp.onChiamata(async ({ nome, args }) => {
       const t = tools.find((x) => x.name === nome);
