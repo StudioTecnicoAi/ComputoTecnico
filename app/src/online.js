@@ -88,6 +88,7 @@ function disegni(b44) {
       const r = await b44.entities.Disegno.create({ file_uri, byte: gz.size });
       return { id: r.id };
     },
+    elimina: (id) => b44.entities.Disegno.delete(id).catch(() => {}),
     leggi: async (id) => {
       const r = await b44.entities.Disegno.get(id);
       const { signed_url } = await b44.integrations.Core.CreateFileSignedUrl({ file_uri: r.file_uri, expires_in: 300 });

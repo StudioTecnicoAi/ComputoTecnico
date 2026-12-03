@@ -6,6 +6,7 @@ const fsp = require("node:fs/promises");
 const http = require("node:http");
 const crypto = require("node:crypto");
 const { pathToFileURL } = require("node:url");
+const aggiornamenti = require("./aggiornamenti.cjs");
 
 const NOME = "ComputoTecnico";
 app.setName(NOME);
@@ -32,7 +33,27 @@ function creaFinestra() {
   finestra.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: "deny" }; });
   finestra.webContents.on("will-navigate", (e, url) => { if (!url.startsWith("app://")) { e.preventDefault(); if (/^https?:/.test(url)) shell.openExternal(url); } });
   finestra.on("closed", () => { finestra = null; });
+  // chiusura: se il computo aperto ha modifiche non salvate chiede conferma
+  let confermata = false;
+  finestra.on("close", (e) => {
+    if (confermata) return;
+    e.preventDefault();
+    finestra.webContents.executeJavaScript("!!window.__ctDaSalvare", true).catch(() => false).then(async (daSalvare) => {
+      if (daSalvare) {
+        const { response } = await dialog.showMessageBox(finestra, { type: "warning", buttons: ["Esci senza salvare", "Annulla"], defaultId: 1, cancelId: 1, title: NOME, message: "Il computo aperto ha modifiche non salvate", detail: "Se esci adesso le modifiche vanno perse. Premi Annulla e salva il computo." });
+        if (response !== 0) { esciDopo = null; return; }
+      }
+      confermata = true;
+      const dopo = esciDopo; esciDopo = null;
+      dopo?.();
+      finestra.close();
+    });
+  });
 }
+// azione da fare quando la finestra si è chiusa davvero (es. avviare l'installatore dell'aggiornamento)
+let esciDopo = null;
+const esciPer = (fn) => { esciDopo = fn; if (finestra) finestra.close(); else { fn?.(); app.quit(); } };
+const controllaAggiornamenti = (manuale) => aggiornamenti.controlla({ finestra, manuale, esci: (fn) => esciPer(fn) });
 
 app.on("second-instance", () => { if (finestra) { if (finestra.isMinimized()) finestra.restore(); finestra.focus(); } });
 app.on("window-all-closed", () => app.quit());
@@ -49,16 +70,20 @@ app.whenReady().then(async () => {
   await fsp.mkdir(DIR_PREZZARI(), { recursive: true });
   await avviaServerMcp();
   creaFinestra();
+  // controllo degli aggiornamenti qualche secondo dopo l'avvio, al massimo una volta al giorno
+  setTimeout(() => controllaAggiornamenti(false), 8000);
 });
 
 function menu() {
   const mac = process.platform === "darwin";
   return Menu.buildFromTemplate([
-    ...(mac ? [{ label: NOME, submenu: [{ role: "about", label: "Informazioni su " + NOME }, { type: "separator" }, { role: "hide", label: "Nascondi" }, { role: "hideOthers", label: "Nascondi altre" }, { type: "separator" }, { role: "quit", label: "Esci" }] }] : []),
+    ...(mac ? [{ label: NOME, submenu: [{ role: "about", label: "Informazioni su " + NOME }, { label: "Verifica aggiornamenti…", click: () => controllaAggiornamenti(true) }, { type: "separator" }, { role: "hide", label: "Nascondi" }, { role: "hideOthers", label: "Nascondi altre" }, { type: "separator" }, { role: "quit", label: "Esci" }] }] : []),
     { label: "File", submenu: [mac ? { role: "close", label: "Chiudi finestra" } : { role: "quit", label: "Esci" }] },
     { label: "Modifica", submenu: [{ role: "undo", label: "Annulla" }, { role: "redo", label: "Ripeti" }, { type: "separator" }, { role: "cut", label: "Taglia" }, { role: "copy", label: "Copia" }, { role: "paste", label: "Incolla" }, { role: "selectAll", label: "Seleziona tutto" }] },
     { label: "Vista", submenu: [{ role: "resetZoom", label: "Dimensione reale" }, { role: "zoomIn", label: "Ingrandisci" }, { role: "zoomOut", label: "Riduci" }, { type: "separator" }, { role: "togglefullscreen", label: "Schermo intero" }, { role: "toggleDevTools", label: "Strumenti per sviluppatori" }] },
     { label: "Aiuto", submenu: [
+      { label: "Verifica aggiornamenti…", click: () => controllaAggiornamenti(true) },
+      { type: "separator" },
       { label: "Guida di ComputoTecnico", click: () => shell.openExternal("https://github.com/StudioTecnicoAi/ComputoTecnico/blob/main/docs/GUIDA.md") },
       { label: "Segnala un problema", click: () => shell.openExternal("https://github.com/StudioTecnicoAi/ComputoTecnico/issues") },
       { label: "Apri la cartella dei dati", click: () => shell.openPath(DATI()) },

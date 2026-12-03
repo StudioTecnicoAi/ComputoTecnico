@@ -1026,6 +1026,15 @@ function App() {
       }
       if (!confirm(`Eliminare il computo «${v.titolo}»?\nNon si può annullare: se vuoi tenerne una copia, scaricalo prima.`)) return;
       try {
+        // online: con il computo se ne vanno anche i suoi disegni salvati nell'account
+        const a = await getAssets();
+        if (a?.elimina) {
+          try {
+            const d = await dbRef.current?.col.doc(v.id).get();
+            const x = d?.exists ? JSON.parse(d.data().json ?? "{}") : {};
+            for (const g of x.disegni ?? []) if (g.asset) a.elimina(g.asset);
+          } catch {}
+        }
         await dbRef.current?.col.doc(v.id).delete();
         if (selId === v.id) { setSelId(null); ls.set("cdwg-sel", ""); }
         toast("Computo eliminato");
@@ -1139,6 +1148,8 @@ function App() {
         if (blob.size > 19.5 * 1024 * 1024) throw new Error("troppo grande");
         const up = await a.upload(blob, { type: "application/json" });
         applica((x) => ({ ...x, disegni: (x.disegni ?? []).map((d) => (d.id === id ? { ...d, asset: up.id } : d)) }));
+        // online: la versione sostituita non serve più, si toglie dall'account
+        if (vecchio?.asset && vecchio.asset !== up.id) a.elimina?.(vecchio.asset);
       } catch (e) {
         toast("Disegno aperto, ma non salvato con il computo (" + (e?.code || e?.message || "errore") + "): andrà riaperto la prossima volta.");
       }
@@ -1408,6 +1419,8 @@ function App() {
   const ctx = c ? { modifica, est, c, applica, aperte, chiusi, toggleChiuso, clicVoce, apriVoce, attiva, nomi, vociPrima, nuovaVoce, mostraDwg, disegni: c.disegni ?? [], liste, avviaRicollega, ricollega, drag, iniziaDrag, cercando: !!cerca.trim(), salVista: salK, editor, toggleEditor } : null;
   const lavoro = leggoXls || dwgStato;
   const daSalvare = FILE ? sporco || !fileNome : sporco || doc?.id === "locale";
+  // il programma desktop lo legge prima di chiudersi (avviso per le modifiche non salvate)
+  if (DESKTOP) window.__ctDaSalvare = !home && !!c && sporco;
   // salvataggio automatico: online sui computi già in archivio, in locale sul file già salvato una volta
   const puoAuto = FILE ? !!handleRef.current : !!doc && doc.id !== "locale" && !!dbRef.current;
   useEffect(() => {
