@@ -1200,6 +1200,26 @@ function App() {
   const [collega, setCollega] = useState(false);
   const [aiAttiva, setAiAttiva] = useState(false);
   useEffect(() => (DESKTOP ? window.ctDesktop.mcp.onAttivita(() => setAiAttiva(true)) : undefined), []);
+  // online l'AI lavora sul server: la pagina chiede quando l'ha usata l'ultima volta (verde se negli ultimi 15 minuti)
+  const [aiUltimo, setAiUltimo] = useState(null);
+  const leggiAiRef = useRef(() => {});
+  useEffect(() => {
+    if (!ONLINE) return undefined;
+    let vivo = true;
+    const leggi = () => statoAbbonamento().then((st) => { if (vivo && st) setAiUltimo(st.ai_ultimo || null); }, () => {});
+    leggiAiRef.current = leggi;
+    leggi();
+    const t = setInterval(leggi, 60000);
+    const vis = () => { if (document.visibilityState === "visible") leggi(); };
+    document.addEventListener("visibilitychange", vis);
+    return () => { vivo = false; clearInterval(t); document.removeEventListener("visibilitychange", vis); };
+  }, []);
+  // un computo cambiato da un altro dispositivo o dall'AI: ricontrolla subito
+  useEffect(() => { if (ONLINE) leggiAiRef.current(); }, [lista]);
+  const aiOnline = ONLINE && !!aiUltimo && Date.now() - Date.parse(aiUltimo) < 15 * 60000;
+  const aiTitolo = ONLINE
+    ? (aiUltimo ? (aiOnline ? "La tua AI sta lavorando con ComputoTecnico: ultimo uso alle " : "Ultimo uso della tua AI: ") + new Date(aiUltimo).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "Nessuna AI ha ancora usato ComputoTecnico: apri la pagina per collegarla")
+    : undefined;
   const cRef = useRef(null);
   cRef.current = c;
   const getC = useCallback(() => cRef.current, []);
@@ -1353,7 +1373,7 @@ function App() {
           <>
             <input ref={apriInput} type="file" hidden accept=".json,.xlsm,.xlsx,application/json" onChange={(e) => { entra(apriComputo)(e.target.files?.[0]); e.target.value = ""; }} />
             {DESKTOP && <button className="btn btn-ai" onClick={() => setCollega(true)}><span className={"pallino" + (aiAttiva ? " on" : "")} aria-hidden="true" />Collega AI</button>}
-            {ONLINE && <a className="btn btn-ai" href="/collega"><span className={"pallino" + (aiAttiva ? " on" : "")} aria-hidden="true" />Collega AI</a>}
+            {ONLINE && <a className="btn btn-ai" href="/collega" title={aiTitolo}><span className={"pallino" + (aiOnline ? " on" : "")} aria-hidden="true" />{aiOnline ? "AI collegata" : "Collega AI"}</a>}
             {ONLINE && <a className="btn" href="/account">Account</a>}
           </>
         ) : FILE ? (
@@ -1383,7 +1403,7 @@ function App() {
         )}
         {!CON_HOME && <button className="btn" onClick={nuovoComputo}>Nuovo</button>}
         {!CON_HOME && <label className="btn file-btn">Apri JSON / Excel<input type="file" accept=".json,.xlsm,.xlsx,application/json" onChange={(e) => { apriComputo(e.target.files?.[0]); e.target.value = ""; }} /></label>}
-        {ONLINE && <a className="btn btn-ai" href="/collega"><span className={"pallino" + (aiAttiva ? " on" : "")} aria-hidden="true" />Collega AI</a>}
+        {ONLINE && <a className="btn btn-ai" href="/collega" title={aiTitolo}><span className={"pallino" + (aiOnline ? " on" : "")} aria-hidden="true" />{aiOnline ? "AI collegata" : "Collega AI"}</a>}
         {ONLINE && <a className="btn" href="/account">Account</a>}
           </>
         )}
