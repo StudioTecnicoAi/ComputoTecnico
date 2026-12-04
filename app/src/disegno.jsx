@@ -4,7 +4,8 @@ import { Visore } from "./visore.js";
 import { fmt, CAMPI } from "./calc.js";
 
 export { UNITA, SCELTE_UNITA, lunghezzaPunti, areaPunti, fattoreIniziale, grezzoDa, applicaRegola } from "./misureDisegno.js";
-import { UNITA, SCELTE_UNITA, lunghezzaPunti, areaPunti, fattoreIniziale, grezzoDa, applicaRegola } from "./misureDisegno.js";
+import { UNITA, SCELTE_UNITA, lunghezzaPunti, areaPunti, fattoreIniziale, grezzoDa, applicaRegola, entiNelRiquadro } from "./misureDisegno.js";
+const R4 = (v) => Math.round(v * 1e4) / 1e4;
 const R3 = (v) => Math.round(v * 1000) / 1000;
 const UM = { len: "m", area: "m²", n: "cad" };
 const NOMI = { len: "Lunghezza", area: "Area", n: "Numero" };
@@ -23,6 +24,7 @@ const STRUMENTI = [
   ["len", "Lunghezza", "Clic sui punti (con aggancio a estremi e punti medi; Alt per disattivarlo). Doppio clic o Invio per chiudere, Backspace toglie l'ultimo punto.", <Icona d="M3 15L9 6l4 6 4-8" />],
   ["area", "Area", "Clic sui vertici del poligono. Doppio clic o Invio per chiudere.", <Icona d="M4 15l2-10 9 2 1 8z" />],
   ["n", "Conteggio", "Clic su ogni elemento da contare. Invio per chiudere.", <Icona d="M6 6.5a1.6 1.6 0 110 .1M14 6.5a1.6 1.6 0 110 .1M10 13.5a1.6 1.6 0 110 .1" />],
+  ["nota", "Nota", "Nota per l'AI: clic su un punto o un elemento, oppure trascina un riquadro su una zona (es. una facciata) e scrivi cosa fare. Poi in chat chiedi all'AI di guardare le note sul disegno.", <Icona d="M4 4h12v9H9l-4 3v-3H4z" />],
   ["cal", "Calibra scala", "Clic su due punti di cui conosci la distanza reale, poi inseriscila.", <Icona d="M3 10h14M3 7v6M17 7v6M7 9v2M10 8.5v3M13 9v2" />],
 ];
 
@@ -45,6 +47,10 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
   const [cal, setCal] = useState(null); // {pt, valore}
   const [filtroL, setFiltroL] = useState("");
   const [errore, setErrore] = useState(null);
+  const [bozza, setBozza] = useState(null); // nota in scrittura {x, y, riquadro?, h?, num?, testo}
+  const [noteAperte, setNoteAperte] = useState(false);
+  const [notaEvid, setNotaEvid] = useState(null);
+  const note = dSel?.note ?? [];
   const fileRef = useRef(null);
   const sostituisciRef = useRef(null);
 
@@ -66,6 +72,8 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
       onPunto: (p) => onPuntoRef.current(p),
       onFine: () => fineRef.current(),
       onMove: (p) => setCoord(p),
+      onNota: (b) => setBozza({ ...b, testo: "" }),
+      onClickNota: (num) => { setNoteAperte(true); setLayerAperti(false); setNotaEvid(num); },
     });
     vRef.current = v;
     return () => v.distruggi();
@@ -79,6 +87,7 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
   useEffect(() => vRef.current.setVis(vis), [vis]);
   useEffect(() => vRef.current.setSel(new Set(sel)), [sel]);
   useEffect(() => vRef.current.setStrumento(strumento), [strumento]);
+  useEffect(() => vRef.current.setNote(note, notaEvid), [note, notaEvid]);
   useEffect(() => vRef.current.setAttivo(attivo ? { ...attivo, fermo: false } : finito ? { pt: finito.pt, chiuso: finito.k === "area", conta: finito.k === "n", fermo: true } : cal ? { pt: cal.pt, fermo: cal.pt.length >= 2 } : null), [attivo, finito, cal]);
 
   // misure collegate della voce attiva sul disegno corrente
@@ -134,7 +143,7 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
     const kd = (e) => {
       if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
       if (!cvRef.current?.isConnected) return;
-      if (e.key === "Escape") { setAttivo(null); setFinito(null); setCal(null); setSel([]); setMostra(null); }
+      if (e.key === "Escape") { setBozza(null); setAttivo(null); setFinito(null); setCal(null); setSel([]); setMostra(null); }
       if (e.key === "Enter" && attivo) { e.preventDefault(); fineRef.current(); }
       if (e.key === "Backspace" && attivo) { e.preventDefault(); setAttivo((a) => (a && a.pt.length > 1 ? { ...a, pt: a.pt.slice(0, -1) } : null)); }
     };
@@ -196,6 +205,52 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
     toast(`Scala calibrata: 1 unità di disegno = ${fmt(reale / raw, 6)} m`);
   };
 
+  // --- note per l'AI
+  const contestoNota = (b) => {
+    if (!m || !b) return "";
+    if (b.riquadro) {
+      const r = b.riquadro;
+      const es = entiNelRiquadro(m, r);
+      const cnt = {};
+      es.forEach((e) => (cnt[m.layers[e.l]?.n] = (cnt[m.layers[e.l]?.n] || 0) + 1));
+      const top = Object.entries(cnt).sort((a, z) => z[1] - a[1]).slice(0, 4).map(([l, k]) => l + " (" + k + ")").join(", ");
+      return "Riquadro " + fmt((r[2] - r[0]) * f, 2) + " × " + fmt((r[3] - r[1]) * f, 2) + " m · " + es.length + (es.length === 1 ? " elemento dentro" : " elementi dentro") + (top ? " · layer " + top : "");
+    }
+    const es = (b.h ?? []).map((h) => idx.get(h)).filter(Boolean);
+    if (es.length) return "Su " + (es.length > 1 ? es.length + " elementi: " : "") + es.slice(0, 3).map((e) => (TIPI[e.t] ?? e.t) + " · layer " + m.layers[e.l]?.n + (e.blk ? " · blocco " + e.blk : "")).join(" | ") + (es.length > 3 ? " …" : "");
+    return "Punto x " + fmt(b.x, 2) + " · y " + fmt(b.y, 2);
+  };
+  const modificaNote = (fn) => setDisegni((ds) => ds.map((d) => (d.id === dSel.id ? { ...d, note: fn(d.note ?? []) } : d)));
+  const salvaNota = () => {
+    const t = bozza?.testo.trim();
+    if (!t || !dSel) return;
+    if (bozza.num != null) modificaNote((ns) => ns.map((n) => (n.num === bozza.num ? { ...n, testo: t } : n)));
+    else {
+      const num = Math.max(0, ...note.map((n) => n.num || 0)) + 1;
+      const n = { num, testo: t, x: R4(bozza.x), y: R4(bozza.y), ...(bozza.riquadro ? { riquadro: bozza.riquadro.map(R4) } : {}), ...(bozza.h?.length ? { h: bozza.h.slice(0, 400) } : {}), stato: "aperta", quando: new Date().toISOString() };
+      modificaNote((ns) => [...ns, n]);
+      setNotaEvid(num);
+      toast("Nota " + num + " salvata: chiedi all'AI di guardare le note sul disegno");
+    }
+    setBozza(null);
+  };
+  const notaSuSelezione = () => {
+    if (!sel.length || !vRef.current) return;
+    const bb = vRef.current.bbDi(sel);
+    setBozza({ x: (bb[0] + bb[2]) / 2, y: bb[3], h: [...sel], testo: "" });
+  };
+  const vaiNota = (n) => {
+    const v = vRef.current;
+    setNotaEvid(n.num);
+    if (n.riquadro) v.zoomSu(n.riquadro);
+    else {
+      const bb = v.bbDi(n.h, [[n.x, n.y]]);
+      const k = Math.max(bb[2] - bb[0], bb[3] - bb[1], Math.hypot(m.ext[2] - m.ext[0], m.ext[3] - m.ext[1]) * 0.03);
+      v.zoomSu([(bb[0] + bb[2]) / 2 - k, (bb[1] + bb[3]) / 2 - k, (bb[0] + bb[2]) / 2 + k, (bb[1] + bb[3]) / 2 + k]);
+    }
+  };
+  const noteAperteN = note.filter((n) => n.stato !== "fatta").length;
+
   const sceltaUnita = SCELTE_UNITA.find(([, v]) => Math.abs(v - f) / v < 1e-9);
   const layersUsati = m ? m.layers.map((l, i) => ({ ...l, i })).filter((l) => l.usato) : [];
   const conteggioLayer = useMemo(() => {
@@ -237,8 +292,11 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
           <button className="str" title="Mostra tutto il disegno" onClick={() => vRef.current.estensione()} disabled={!m}>
             <Icona d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4" /><span>Tutto</span>
           </button>
-          <button className={"str" + (layerAperti ? " on" : "")} onClick={() => setLayerAperti((x) => !x)} disabled={!m} aria-pressed={layerAperti}>
+          <button className={"str" + (layerAperti ? " on" : "")} onClick={() => { setLayerAperti((x) => !x); setNoteAperte(false); }} disabled={!m} aria-pressed={layerAperti}>
             <Icona d="M10 3l7 4-7 4-7-4zM3 11l7 4 7-4" /><span>Layer</span>
+          </button>
+          <button className={"str" + (noteAperte ? " on" : "")} title="Le note per l'AI su questo disegno" onClick={() => { setNoteAperte((x) => !x); setLayerAperti(false); }} disabled={!m} aria-pressed={noteAperte}>
+            <Icona d="M5 3h10v14l-5-3-5 3z" /><span>Note{noteAperteN ? " (" + noteAperteN + ")" : ""}</span>
           </button>
         </div>
       </div>
@@ -298,6 +356,45 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
             </div>
           </div>
         )}
+        {m && noteAperte && (
+          <div className="layer-pan note-pan">
+            <div className="lp-testa">
+              <b>Note per l'AI</b>
+              <span className="spazio" />
+              <button className="link" onClick={() => setNoteAperte(false)}>chiudi</button>
+            </div>
+            <div className="lp-lista">
+              {!note.length && <p className="aiuto np-vuoto">Nessuna nota. Con lo strumento <b>Nota</b> clicca un punto o trascina un riquadro (es. su una facciata) e scrivi cosa fare, per esempio «cappotto su questa facciata, aperture a dedurre». Poi in chat: «guarda le note sul disegno».</p>}
+              {[...note].sort((a, z) => a.num - z.num).map((n) => (
+                <div key={n.num} className={"np-nota" + (n.stato === "fatta" ? " fatta" : "") + (notaEvid === n.num ? " evid" : "")} onClick={() => setNotaEvid(n.num)}>
+                  <div className="np-testa">
+                    <span className="np-pin">{n.num}</span>
+                    <span className="np-info">{n.riquadro ? "riquadro" : "punto"}{n.quando ? " · " + new Date(n.quando).toLocaleDateString("it-IT") : ""}{n.stato === "fatta" ? " · fatta" : ""}</span>
+                  </div>
+                  <div className="np-t">{n.testo}</div>
+                  {n.esito && <div className="np-esito">{n.esito}</div>}
+                  <div className="np-azioni">
+                    <button className="link" onClick={(e) => { e.stopPropagation(); vaiNota(n); }}>Vai</button>
+                    <button className="link" onClick={(e) => { e.stopPropagation(); modificaNote((ns) => ns.map((x) => (x.num === n.num ? { ...x, stato: x.stato === "fatta" ? "aperta" : "fatta" } : x))); }}>{n.stato === "fatta" ? "Riapri" : "Fatta"}</button>
+                    <button className="link" onClick={(e) => { e.stopPropagation(); setBozza({ ...n, testo: n.testo }); }}>Modifica</button>
+                    <button className="link" onClick={(e) => { e.stopPropagation(); modificaNote((ns) => ns.filter((x) => x.num !== n.num)); }}>Elimina</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+        {bozza && (
+          <div className="nota-dlg" role="dialog" aria-label="Nota per l'AI">
+            <b>{bozza.num != null ? "Nota " + bozza.num : "Nota per l'AI"}</b>
+            <span className="nd-ctx">{contestoNota(bozza)}</span>
+            <textarea className="campo" autoFocus rows={3} value={bozza.testo} placeholder={bozza.riquadro ? "Es.: cappotto termico su questa facciata, aperture a dedurre" : "Es.: qui il pavimento è in gres, non in parquet"} onChange={(e) => setBozza({ ...bozza, testo: e.target.value })} onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) salvaNota(); if (e.key === "Escape") setBozza(null); }} />
+            <div className="nd-azioni">
+              <button className="btn" onClick={() => setBozza(null)}>Annulla</button>
+              <button className="btn pieno" onClick={salvaNota} disabled={!bozza.testo.trim()}>Salva nota</button>
+            </div>
+          </div>
+        )}
         {m && (
           <div className="hud">
             {coord && <span className="mono">x {fmt(coord[0], 2)} · y {fmt(coord[1], 2)}</span>}
@@ -345,7 +442,7 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
               <button className="btn" onClick={annullaRicollega}>Annulla</button>
             </div>
           )}
-          {sorgente && <Inserimento ricollega={ricollega} ricollegaRiga={ricollegaRiga} key={(finito ? "m" + finito.pt.length + finito.k : "s") + sel.join(",").slice(0, 200)} sorgente={sorgente} riep={riep} sel={sel} regola={regola} f={f} m={m} dSel={dSel} voce={voce} inserisci={inserisci} annulla={() => { setFinito(null); setSel([]); setRegola(null); }} selLayer={selLayer} selBlocco={selBlocco} selStessoTipo={selStessoTipo} />}
+          {sorgente && <Inserimento ricollega={ricollega} ricollegaRiga={ricollegaRiga} key={(finito ? "m" + finito.pt.length + finito.k : "s") + sel.join(",").slice(0, 200)} sorgente={sorgente} riep={riep} sel={sel} regola={regola} f={f} m={m} dSel={dSel} voce={voce} inserisci={inserisci} annulla={() => { setFinito(null); setSel([]); setRegola(null); }} selLayer={selLayer} selBlocco={selBlocco} selStessoTipo={selStessoTipo} notaSu={notaSuSelezione} />}
           {!sorgente && strumento !== "cal" && (
             <p className="aiuto">
               {strumento === "sel" ? "Seleziona elementi del disegno per leggerne lunghezza, area e numero, poi inseriscili nella voce attiva." : STRUMENTI.find((s) => s[0] === strumento)?.[2]}
@@ -364,7 +461,7 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
   );
 }
 
-function Inserimento({ ricollega, ricollegaRiga, sorgente, riep, sel, regola, f, m, dSel, voce, inserisci, annulla, selLayer, selBlocco, selStessoTipo }) {
+function Inserimento({ ricollega, ricollegaRiga, sorgente, riep, sel, regola, f, m, dSel, voce, inserisci, annulla, selLayer, selBlocco, selStessoTipo, notaSu }) {
   const man = sorgente.tipo === "man";
   const disponibili = man ? [sorgente.k] : [riep.len > 0 && "len", riep.nArea > 0 && "area", "n"].filter(Boolean);
   const pred = man ? sorgente.k : riep.blocchi.length && riep.blocchi.length === new Set(riep.es.map((e) => e.t)).size && riep.es.every((e) => e.blk) ? "n" : riep.nArea === riep.es.length && riep.nArea ? "area" : riep.len > 0 ? "len" : "n";
@@ -436,6 +533,7 @@ function Inserimento({ ricollega, ricollegaRiga, sorgente, riep, sel, regola, f,
             <button className="link" onClick={selLayer}>tutto il layer</button>
             <button className="link" onClick={selStessoTipo}>stesso layer e tipo</button>
             {riep.blocchi.length === 1 && <button className="link" onClick={selBlocco}>stesso blocco</button>}
+            <button className="link" onClick={notaSu}>Nota per l'AI su {riep.es.length === 1 ? "questo elemento" : "questi elementi"}</button>
           </span>
         )}
       </div>

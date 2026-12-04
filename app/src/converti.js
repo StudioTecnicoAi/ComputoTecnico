@@ -133,7 +133,7 @@ const dentro = (pt, poly) => {
 export function pulisciMtext(s) {
   return String(s ?? "")
     .replace(/\\P/g, "\n")
-    .replace(/\\[ACcFfHhQqTtWw][^;\\]*;/g, "")
+    .replace(/\\[ACcFfHhQqTtWwp][^;\\]*;/g, "")
     .replace(/\\S([^;]*)[\^#/]([^;]*);/g, "$1/$2")
     .replace(/\\[LlOoKk]/g, "")
     .replace(/\\~/g, " ")

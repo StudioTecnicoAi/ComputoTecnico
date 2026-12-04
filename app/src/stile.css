@@ -709,3 +709,22 @@ button.link{color:var(--verde);text-decoration:underline;text-underline-offset:3
 .agg-pieno{display:block;height:100%;background:#F28C28;border-radius:4px;transition:width .2s}
 .agg-pieno.indefinito{width:35%;animation:agg-va 1.2s ease-in-out infinite}
 @keyframes agg-va{0%{margin-left:-35%}100%{margin-left:100%}}
+/* note per l'AI sul disegno */
+.note-pan .lp-testa{font-size:13px}
+.np-vuoto{padding:8px 10px;margin:0}
+.np-nota{border:1px solid var(--line);border-radius:7px;margin:6px 8px;padding:6px 8px;background:var(--bg);font-size:12.5px;cursor:pointer}
+.np-nota.evid{border-color:#e0462a;box-shadow:0 0 0 1px #e0462a}
+.np-nota.fatta{opacity:.7}
+.np-nota.fatta.evid{border-color:#5b9f5b;box-shadow:0 0 0 1px #5b9f5b}
+.np-testa{display:flex;gap:6px;align-items:center}
+.np-pin{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:#e0462a;color:#fff;font-weight:700;font-size:11px;padding:0 4px}
+.np-nota.fatta .np-pin{background:#5b9f5b}
+.np-info{color:var(--muted);font-size:11px}
+.np-t{white-space:pre-wrap;margin:4px 0}
+.np-esito{font-size:11.5px;color:#3f7f3f;margin-bottom:4px}
+.np-azioni{display:flex;gap:2px;flex-wrap:wrap}
+.np-azioni .link{font-size:11.5px;padding:0 4px}
+.nota-dlg{position:absolute;left:50%;top:12px;transform:translateX(-50%);width:min(440px,calc(100% - 24px));background:var(--panel);border:1px solid var(--line-2);border-top:3px solid #e0462a;border-radius:8px;padding:10px 12px;display:grid;gap:6px;box-shadow:0 10px 32px rgba(0,0,0,.4);z-index:4;font-size:13px}
+.nota-dlg .nd-ctx{font-size:11.5px;color:var(--muted)}
+.nota-dlg textarea{width:100%;box-sizing:border-box;resize:vertical;font:inherit}
+.nd-azioni{display:flex;gap:6px;justify-content:flex-end}

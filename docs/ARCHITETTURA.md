@@ -185,3 +185,14 @@ handle del DWG in esadecimale, come con libredwg: le misure collegate restano va
 Differenze rispetto al lettore libredwg: gli archi in senso orario dei contorni dei retini sono letti
 correttamente (prima alcuni contorni «saltavano» e gonfiavano l'area), le ellissi con estrusione
 negativa restano al loro posto, e si leggono multileader e serie di blocchi (MINSERT).
+
+## Note sul disegno
+
+Le note per l'AI stanno nel computo, in `disegni[i].note`: `{num, testo, x, y, riquadro?:[x0,y0,x1,y1],
+h?:[handle], stato:"aperta"|"fatta", quando, esito?}` (coordinate del disegno). Il visualizzatore le
+disegna (`Visore.setNote`), il pannello Disegno le crea con lo strumento «nota». Gli strumenti per l'AI
+(`strumentiDisegno.js`): `leggi_note_disegno` (analisi di ogni nota sul modello: riquadro in metri,
+elementi per layer, figure chiuse, blocchi, quote, testi; per i punti la figura che li contiene e i testi
+vicini), `aggiorna_nota_disegno` (fatta/aperta con esito), e il parametro `nota` di `misura_disegno` e
+`aggiungi_misure_da_disegno` (con `riquadro_nota` la riga misura il riquadro stesso, collegata con i suoi
+vertici). Le funzioni di calcolo sono in `misureDisegno.js`, usate anche dal server online.

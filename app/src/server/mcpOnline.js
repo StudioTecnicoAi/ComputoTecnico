@@ -54,6 +54,9 @@ export async function esegui(nome, args = {}, archivio) {
     const d = resto.disegno ? ds.find((x) => x.id === resto.disegno || x.nome === resto.disegno) : ds[0];
     const modelli = {};
     if (d?.asset) modelli[d.id] = await archivio.disegno(d.asset).catch(() => null);
+    // le note si leggono su tutti i disegni che ne hanno
+    if (nome === "leggi_note_disegno" && !resto.disegno)
+      for (const x of ds) if (x.asset && x.note?.length && !modelli[x.id]) modelli[x.id] = await archivio.disegno(x.asset).catch(() => null);
     const t = strumentiDisegno({ getC: () => c, setC: (y) => { c = y; cambiato = true; }, getModelli: () => modelli, avviso: () => {}, online: true }).find((x) => x.name === nome);
     const r = await t.execute(resto);
     if (cambiato) await archivio.salva(id, c);

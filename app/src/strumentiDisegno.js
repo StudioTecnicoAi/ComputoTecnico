@@ -2,7 +2,7 @@
 // Le righe create sono «collegate» come quelle inserite a mano dal pannello Disegno: quando l'utente
 // sostituisce il disegno con una versione modificata si ricalcolano da sole (vedi ricalcola in app.jsx).
 import * as K from "./calc.js";
-import { applicaRegola, fattoreIniziale } from "./misureDisegno.js";
+import { applicaRegola, fattoreIniziale, entiDellaNota, figuraSotto, bbEnt, angoliRiquadro, areaPunti, lunghezzaPunti } from "./misureDisegno.js";
 
 const TIPI = { LINE: "linea", LWPOLYLINE: "polilinea", POLYLINE2D: "polilinea", POLYLINE3D: "polilinea 3D", CIRCLE: "cerchio", ARC: "arco", ELLIPSE: "ellisse", SPLINE: "spline", HATCH: "retino", SOLID: "solido", INSERT: "blocco", TEXT: "testo", MTEXT: "testo", DIMENSION: "quota", "3DFACE": "faccia 3D", LEADER: "direttrice" };
 const R2 = (v) => Math.round(v * 100) / 100;
@@ -41,6 +41,51 @@ function etichette(m, ents) {
   return out;
 }
 
+// descrizione di una nota per l'AI, con le misure in metri
+function analizza(m, f, n) {
+  const nome = (e) => m.layers[e.l]?.n ?? "0";
+  const info = (e, et) => ({ id: e.h, tipo: e.t, layer: nome(e), ...(e.blk ? { blocco: e.blk } : {}), ...(e.len ? { lunghezza_m: R2(e.len * f) } : {}), ...(e.area != null ? { area_m2: R2(e.area * f * f) } : {}), ...(et?.get(e.h) ? { testo_dentro: et.get(e.h) } : {}) });
+  const o = { numero: n.num, testo: n.testo, stato: n.stato ?? "aperta", ...(n.esito ? { esito: n.esito } : {}) };
+  const es = entiDellaNota(m, n);
+  const testiIn = (lista) => [...new Set(lista.flatMap((e) => (e.tx ?? []).map((t) => String(t.s ?? "").replace(/\s+/g, " ").trim())).filter(Boolean))];
+  if (n.riquadro) {
+    const r = n.riquadro;
+    const lay = new Map();
+    const blocchi = new Map();
+    for (const e of es) {
+      const L = lay.get(nome(e)) ?? { layer: nome(e), elementi: 0, tipi: {}, lunghezza_m: 0 };
+      L.elementi++; L.tipi[e.t] = (L.tipi[e.t] ?? 0) + 1; L.lunghezza_m += (e.len ?? 0) * f;
+      lay.set(nome(e), L);
+      if (e.blk) { const b = blocchi.get(e.blk) ?? { blocco: e.blk, numero: 0, larghezza_m: 0, altezza_m: 0 }; b.numero++; const bb = bbEnt(e); if (bb) { b.larghezza_m = R2((bb[2] - bb[0]) * f); b.altezza_m = R2((bb[3] - bb[1]) * f); } blocchi.set(e.blk, b); }
+    }
+    const chiuse = es.filter((e) => e.area != null && e.area > 0).sort((a, b) => b.area - a.area);
+    const et = etichette(m, chiuse.slice(0, 200));
+    Object.assign(o, {
+      tipo: "riquadro",
+      riquadro: { larghezza_m: R2((r[2] - r[0]) * f), altezza_m: R2((r[3] - r[1]) * f), area_m2: R2((r[2] - r[0]) * (r[3] - r[1]) * f * f) },
+      elementi_dentro: es.length,
+      layer: [...lay.values()].sort((a, b) => b.elementi - a.elementi).slice(0, 20).map((L) => ({ ...L, lunghezza_m: R2(L.lunghezza_m) })),
+      figure_chiuse: chiuse.slice(0, 60).map((e) => { const bb = bbEnt(e); return { ...info(e, et), larghezza_m: R2((bb[2] - bb[0]) * f), altezza_m: R2((bb[3] - bb[1]) * f) }; }),
+      ...(chiuse.length > 60 ? { figure_chiuse_totali: chiuse.length } : {}),
+      blocchi: [...blocchi.values()].sort((a, b) => b.numero - a.numero),
+      quote_m: es.filter((e) => e.mis != null).slice(0, 40).map((e) => R2(e.mis * f)),
+      testi: testiIn(es).slice(0, 60),
+    });
+  } else {
+    const fig = figuraSotto(m, n.x, n.y);
+    const diag = Math.hypot(m.ext[2] - m.ext[0], m.ext[3] - m.ext[1]);
+    const vicini = testiDi(m).map((t) => ({ ...t, d: Math.hypot(t.x - n.x, t.y - n.y) })).filter((t) => t.d < diag * 0.03).sort((a, b) => a.d - b.d).slice(0, 8);
+    Object.assign(o, {
+      tipo: "punto",
+      elementi: es.slice(0, 50).map((e) => info(e)),
+      ...(n.h?.length && es.length < n.h.length ? { elementi_non_piu_presenti: n.h.length - es.length } : {}),
+      ...(fig ? { dentro_la_figura: info(fig, etichette(m, [fig])) } : {}),
+      testi_vicini: vicini.map((t) => ({ testo: t.s, distanza_m: R2(t.d * f) })),
+    });
+  }
+  return o;
+}
+
 /**
  * getC/setC: computo aperto; getModelli: () => { [idDisegno]: modello letto dal DWG }; avviso: messaggio nel programma.
  */
@@ -67,8 +112,14 @@ export function strumentiDisegno({ getC, setC, getModelli, avviso, online = fals
     return { c, d, m, f };
   };
   const nomeLayer = (m, e) => m.layers[e.l]?.n ?? "0";
-  const filtra = (m, { layer, blocco, tipi, elementi }) => {
+  const notaDi = (d, num) => {
+    const n = (d.note ?? []).find((x) => String(x.num) === String(num));
+    if (!n) throw new Error("nota " + num + " inesistente sul disegno " + d.nome + (d.note?.length ? "; note: " + d.note.map((x) => x.num).join(", ") : ": non ha note"));
+    return n;
+  };
+  const filtra = (m, { layer, blocco, tipi, elementi, nota }, d) => {
     let es = m.ents;
+    if (nota != null) { const s = new Set(entiDellaNota(m, notaDi(d, nota)).map((e) => e.h)); es = es.filter((e) => s.has(e.h)); }
     if (elementi?.length) { const s = new Set(elementi.map(String)); es = es.filter((e) => s.has(String(e.h))); }
     if (layer?.length) { const s = new Set(layer.map((x) => String(x).toUpperCase())); es = es.filter((e) => s.has(nomeLayer(m, e).toUpperCase())); }
     if (blocco) es = es.filter((e) => e.blk && e.blk.toUpperCase() === String(blocco).toUpperCase());
@@ -80,6 +131,7 @@ export function strumentiDisegno({ getC, setC, getModelli, avviso, online = fals
     layer: { type: "array", items: { type: "string" }, description: "nomi dei layer" },
     blocco: { type: "string", description: "nome del blocco (per contare simboli: prese, sanitari, porte…)" },
     tipi: { type: "array", items: { type: "string" }, description: "tipi di entità DXF: LWPOLYLINE, LINE, ARC, CIRCLE, HATCH, INSERT…" },
+    nota: { type: "number", description: "numero di una nota dell'utente sul disegno (da leggi_note_disegno): limita agli elementi della nota (dentro il suo riquadro, o quelli indicati)" },
   };
 
   const strumentoApri = apri && {
@@ -126,6 +178,7 @@ export function strumentiDisegno({ getC, setC, getModelli, avviso, online = fals
           blocchi: [...blocchi.values()].map((b) => ({ nome: b.nome, numero: b.numero, layer: [...b.layer] })).sort((a, b) => b.numero - a.numero),
           testi: testi.slice(0, 200).map((t) => ({ testo: t.s, layer: m.layers[t.l]?.n })),
           testi_totali: testi.length,
+          ...((d.note ?? []).some((n) => n.stato !== "fatta") ? { note_aperte: (d.note ?? []).filter((n) => n.stato !== "fatta").length, note: "l'utente ha lasciato note sul disegno: leggile con leggi_note_disegno" } : {}),
           nota: "Le aree sono delle figure chiuse (polilinee chiuse, cerchi, retini). Con misura_disegno ottieni i singoli elementi con id e il testo scritto dentro ciascuna figura (di solito il nome del locale).",
         });
       },
@@ -134,9 +187,9 @@ export function strumentiDisegno({ getC, setC, getModelli, avviso, online = fals
       name: "misura_disegno",
       description: "Elenca gli elementi del disegno scelti per layer, blocco o tipo, con id, lunghezza (m), area (m²) e il testo scritto dentro la figura (es. il nome del locale). Usalo per decidere cosa inserire nel computo; gli id servono ad aggiungi_misure_da_disegno.",
       inputSchema: { type: "object", properties: { ...SCHEMA_FILTRO, solo_chiusi: { type: "boolean", description: "solo figure chiuse con area (es. per i pavimenti)" } } },
-      execute: ({ disegno: id, layer, blocco, tipi, solo_chiusi }) => {
+      execute: ({ disegno: id, layer, blocco, tipi, solo_chiusi, nota }) => {
         const { d, m, f } = disegno(id);
-        let es = filtra(m, { layer, blocco, tipi }).filter((e) => !TIPI[e.t] || !["testo", "quota"].includes(TIPI[e.t]));
+        let es = filtra(m, { layer, blocco, tipi, nota }, d).filter((e) => !TIPI[e.t] || !["testo", "quota"].includes(TIPI[e.t]));
         if (solo_chiusi) es = es.filter((e) => e.area != null);
         const et = etichette(m, es);
         const tot = es.reduce((a, e) => ({ l: a.l + (e.len ?? 0), a: a.a + (e.area ?? 0) }), { l: 0, a: 0 });
@@ -164,18 +217,36 @@ export function strumentiDisegno({ getC, setC, getModelli, avviso, online = fals
           ...SCHEMA_FILTRO,
           una_riga_per_elemento: { type: "boolean", description: "una riga per ciascun elemento, descritta con il testo dentro la figura (es. nome del locale)" },
           descrizione: { type: "string", description: "descrizione della riga (se una sola)" },
-          altre_misure: { type: "object", properties: { par: { type: "number" }, lung: { type: "number" }, larg: { type: "number" }, h: { type: "number" } }, description: "altri fattori della riga, es. h = altezza per passare da lunghezza a superficie di parete" },
+          altre_misure: { type: "object", properties: { par: { type: "number" }, lung: { type: "number" }, larg: { type: "number" }, h: { type: "number" } }, description: "altri fattori della riga, es. h = altezza per passare da lunghezza a superficie di parete; par = -1 per una riga a dedurre (es. aperture)" },
+          riquadro_nota: { type: "boolean", description: "con «nota» (di tipo riquadro) e senza elementi/layer/blocco: misura il riquadro stesso (area = base × altezza, lunghezza = base), es. la facciata; collegata al disegno" },
         },
         required: ["voce", "grandezza"],
       },
-      execute: ({ voce, grandezza, elementi, disegno: id, layer, blocco, tipi, una_riga_per_elemento, descrizione, altre_misure }) => {
+      execute: ({ voce, grandezza, elementi, disegno: id, layer, blocco, tipi, nota, riquadro_nota, una_riga_per_elemento, descrizione, altre_misure }) => {
         const { c, d, m, f } = disegno(id);
         const i = c.voci.findIndex((v) => v.id === String(voce));
         if (i < 0) throw new Error("voce " + voce + " inesistente: usa gli id di leggi_computo");
         const k = GRANDEZZA[grandezza];
         if (!k) throw new Error("grandezza deve essere area, lunghezza o numero");
-        if (!elementi?.length && !layer?.length && !blocco) throw new Error("indica gli elementi (id) oppure un layer o un blocco");
-        let es = filtra(m, { elementi, layer, blocco, tipi }).filter((e) => (k === "len" ? e.len > 0 : k === "area" ? e.area != null : true));
+        const base0 = {};
+        for (const kk of ["par", "lung", "larg", "h"]) if (altre_misure?.[kk] != null) base0[kk] = Number(altre_misure[kk]);
+        if (riquadro_nota) {
+          const n = notaDi(d, nota);
+          if (!n.riquadro) throw new Error("la nota " + n.num + " è un punto, non un riquadro");
+          if (k === "n") throw new Error("con riquadro_nota usa area o lunghezza");
+          const pt = k === "area" ? angoliRiquadro(n.riquadro) : angoliRiquadro(n.riquadro).slice(0, 2);
+          const raw = k === "area" ? areaPunti(pt) : lunghezzaPunti(pt);
+          const col = "lung";
+          const base = { ...base0 }; delete base[col];
+          if (base.par === undefined) base.par = 1;
+          const riga = { desc: descrizione || "Nota " + n.num + " su " + d.nome, ...base, [col]: R3(raw * Math.pow(f, DIM[k])), dwg: { d: d.id, k, c: col, pt } };
+          const y = K.aggiungiMisure(c, i, [riga]);
+          setC(y);
+          const r = K.calcola(y).find((x) => x.v.id === voce);
+          return JSON.stringify({ righe_aggiunte: 1, valori: [{ desc: riga.desc, [col]: riga[col], ...base }], quantita_voce: r?.quantita, nota: "riga collegata al riquadro della nota" });
+        }
+        if (!elementi?.length && !layer?.length && !blocco && nota == null) throw new Error("indica gli elementi (id) oppure un layer, un blocco o una nota");
+        let es = filtra(m, { elementi, layer, blocco, tipi, nota }, d).filter((e) => (k === "len" ? e.len > 0 : k === "area" ? e.area != null : true));
         if (!es.length) throw new Error("nessun elemento del disegno corrisponde (per l'area servono figure chiuse): controlla con misura_disegno");
         const col = k === "n" ? "par" : "lung";
         const base = {};
@@ -190,11 +261,11 @@ export function strumentiDisegno({ getC, setC, getModelli, avviso, online = fals
           righe = es.map((e, n) => riga(et.get(e.h) || (descrizione || (k === "n" ? "Elemento" : TIPI[e.t] || e.t)) + " " + (n + 1), valore(e), { h: [e.h] }));
         } else {
           // con layer o blocco e senza elenco di id: la riga segue la regola (include anche elementi aggiunti in futuro)
-          const regola = elementi?.length ? null : blocco ? { tipo: "blocco", nome: es[0].blk, ...(layer?.length === 1 ? { layer: nomeLayer(m, es[0]) } : {}) } : { tipo: "layer", layers: [...new Set(es.map((e) => nomeLayer(m, e)))], ...(tipi?.length ? { tipi: tipi.map((t) => String(t).toUpperCase()) } : {}) };
+          const regola = elementi?.length || nota != null ? null : blocco ? { tipo: "blocco", nome: es[0].blk, ...(layer?.length === 1 ? { layer: nomeLayer(m, es[0]) } : {}) } : { tipo: "layer", layers: [...new Set(es.map((e) => nomeLayer(m, e)))], ...(tipi?.length ? { tipi: tipi.map((t) => String(t).toUpperCase()) } : {}) };
           const hs = regola ? applicaRegola(m, regola) : es.map((e) => e.h);
           const idx = new Map(m.ents.map((e) => [e.h, e]));
           const raw = hs.reduce((a, h) => { const e = idx.get(h); return a + (e ? (k === "len" ? e.len ?? 0 : k === "area" ? e.area ?? 0 : 1) : 0); }, 0);
-          const desc = descrizione || (blocco ? "Blocco " + es[0].blk : (layer?.length ? layer.join(", ") : "Elementi") + " · " + hs.length + (hs.length === 1 ? " elemento" : " elementi")) + " su " + d.nome;
+          const desc = descrizione || (nota != null && !blocco && !layer?.length ? "Nota " + nota : blocco ? "Blocco " + es[0].blk : (layer?.length ? layer.join(", ") : "Elementi") + " · " + hs.length + (hs.length === 1 ? " elemento" : " elementi")) + " su " + d.nome;
           righe = [riga(desc, raw, { h: hs, ...(regola ? { regola } : {}) })];
         }
         avviso("Misuro sul disegno " + d.nome + " per la voce " + (K.calcola(c).find((r) => r.v.id === voce)?.n ?? "") + "…");
@@ -202,6 +273,40 @@ export function strumentiDisegno({ getC, setC, getModelli, avviso, online = fals
         setC(y);
         const r = K.calcola(y).find((x) => x.v.id === voce);
         return JSON.stringify({ righe_aggiunte: righe.length, valori: righe.slice(0, 50).map((x) => ({ desc: x.desc, [col]: x[col] })), quantita_voce: r?.quantita, nota: "righe collegate al disegno: si aggiornano quando l'utente sostituisce il DWG" });
+      },
+    },
+    {
+      name: "leggi_note_disegno",
+      description: "Legge le note che l'utente ha lasciato sui disegni del computo per indicarti cosa fare (es. un riquadro su una facciata con «cappotto su questa facciata»). Per ogni nota: testo, numero e, per un riquadro, base × altezza in metri, elementi contenuti per layer, figure chiuse con area (es. aperture), blocchi contati, quote e testi; per un punto gli elementi indicati, il locale (figura chiusa) che lo contiene e i testi vicini. Poi esegui quanto chiesto (cerca le voci nel prezzario, usa aggiungi_misure_da_disegno con «nota», o con riquadro_nota per misurare il riquadro stesso; aperture a dedurre con altre_misure.par = -1), spiega all'utente cosa hai misurato e segna la nota come fatta con aggiorna_nota_disegno.",
+      inputSchema: { type: "object", properties: { disegno: { type: "string", description: "id del disegno; se manca, tutti i disegni del computo" }, anche_fatte: { type: "boolean", description: "includi le note già segnate come fatte" } } },
+      execute: ({ disegno: id, anche_fatte }) => {
+        const c = getC();
+        if (!c) throw new Error("in ComputoTecnico non c'è nessun computo aperto");
+        const ds = id ? [disegno(id).d] : c.disegni ?? [];
+        const out = [];
+        for (const d of ds) {
+          const note = (d.note ?? []).filter((n) => anche_fatte || n.stato !== "fatta");
+          if (!note.length) continue;
+          const m = getModelli()[d.id];
+          if (!m) { out.push({ disegno: d.id, nome: d.nome, note: note.map((n) => ({ numero: n.num, testo: n.testo, stato: n.stato })), avviso: "disegno non caricato: chiedi all'utente di aprirlo nel pannello Disegno per avere le misure" }); continue; }
+          const f = d.f ?? fattoreIniziale(m);
+          out.push({ disegno: d.id, nome: d.nome, metri_per_unita: f, note: note.map((n) => analizza(m, f, n)) });
+        }
+        if (!out.length) return JSON.stringify({ note: [], nota: "nessuna nota " + (anche_fatte ? "" : "aperta ") + "sui disegni del computo: l'utente le aggiunge con lo strumento Nota del pannello Disegno" });
+        return JSON.stringify({ disegni: out });
+      },
+    },
+    {
+      name: "aggiorna_nota_disegno",
+      description: "Segna una nota dell'utente sul disegno come fatta (con l'esito: cosa hai aggiunto, es. «voce 12 Cappotto: 85,30 m²») o la riapre.",
+      inputSchema: { type: "object", properties: { disegno: SCHEMA_FILTRO.disegno, nota: { type: "number", description: "numero della nota" }, stato: { type: "string", enum: ["fatta", "aperta"] }, esito: { type: "string", description: "breve resoconto di cosa hai fatto" } }, required: ["nota", "stato"] },
+      execute: ({ disegno: id, nota, stato, esito }) => {
+        const { c, d } = disegno(id);
+        const n = notaDi(d, nota);
+        const nn = { ...n, stato, ...(esito ? { esito: String(esito).slice(0, 300) } : {}) };
+        setC({ ...c, disegni: c.disegni.map((x) => (x.id === d.id ? { ...x, note: x.note.map((y) => (y === n ? nn : y)) } : x)) });
+        avviso("Nota " + n.num + (stato === "fatta" ? " fatta" : " riaperta"));
+        return JSON.stringify({ nota: n.num, stato, esito: nn.esito });
       },
     },
   ];

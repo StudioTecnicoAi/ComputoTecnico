@@ -246,6 +246,26 @@ prima di questa novità vanno riaperti una volta.
 
 La prima volta Claude chiede il permesso di usare gli strumenti di ComputoTecnico.
 
+### Note sul disegno per guidare l'AI
+
+Con lo strumento **Nota** del pannello Disegno indichi all'AI dove e cosa fare:
+
+- **clic** su un punto o su un elemento: nota puntuale (es. «qui il pavimento è in gres»);
+- **trascina un riquadro** su una zona, per esempio una facciata in un prospetto: gli angoli si
+  agganciano ai vertici del disegno (Alt per disattivare). Scrivi per esempio «cappotto su questa
+  facciata, aperture a dedurre»;
+- con degli elementi selezionati, **Nota per l'AI su questi elementi**.
+
+Le note compaiono come segnaposto numerati (rossi da fare, verdi fatte) e nell'elenco **Note**, dove
+puoi andare alla nota, modificarla, segnarla fatta o eliminarla. Si salvano nel computo insieme al
+disegno e restano anche quando carichi una nuova versione del DWG.
+
+Poi in chat: «guarda le note sul disegno». L'AI riceve per ogni nota il testo e, per un riquadro,
+base × altezza in metri, gli elementi contenuti per layer, le figure chiuse con la loro area (es. le
+aperture), i blocchi contati, le quote e i testi; per un punto, il locale che lo contiene e le scritte
+vicine. Cerca le voci nel prezzario, inserisce le righe collegate al disegno (il riquadro stesso come
+superficie, le aperture a dedurre), ti dice cosa ha misurato e segna la nota come fatta, con l'esito.
+
 ### Tutto quello che l'AI può fare
 
 Gli strumenti che ComputoTecnico mette a disposizione dell'AI collegata. Non serve chiamarli per nome:

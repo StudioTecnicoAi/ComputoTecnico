@@ -212,7 +212,7 @@ pub fn pulisci_mtext(s: &str) -> String {
             let k = c[i + 1];
             match k {
                 'P' => { o.push('\n'); i += 2; continue; }
-                'A' | 'C' | 'c' | 'F' | 'f' | 'H' | 'h' | 'Q' | 'q' | 'T' | 't' | 'W' | 'w' => {
+                'A' | 'C' | 'c' | 'F' | 'f' | 'H' | 'h' | 'Q' | 'q' | 'T' | 't' | 'W' | 'w' | 'p' => {
                     // \X...; : salta fino al ';'
                     let mut j = i + 2;
                     while j < c.len() && c[j] != ';' && c[j] != '\\' { j += 1; }

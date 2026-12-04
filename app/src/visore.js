@@ -27,6 +27,8 @@ export class Visore {
     this.sel = new Set();
     this.evid = []; // [{h:[...], pt:[[x,y]..], chiuso, colore}]
     this.attivo = null; // punti in costruzione {pt, chiuso, conta}
+    this.note = []; // note per l'AI: {num, x, y, riquadro?, stato}
+    this.notaEvid = null;
     this.strumento = "sel";
     this.s = 1; this.tx = 0; this.ty = 0;
     this.snap = null; this.cursore = null;
@@ -49,6 +51,15 @@ export class Visore {
   setSel(s) { this.sel = s; this.disegna(); }
   setEvid(e) { this.evid = e || []; this.disegna(); }
   setAttivo(a) { this.attivo = a; this.disegna(); }
+  setNote(n, evid) { this.note = n || []; this.notaEvid = evid ?? null; this.disegna(); }
+  // numero della nota il cui segnaposto è sotto il punto dello schermo
+  notaSotto(px, py) {
+    for (const n of [...this.note].reverse()) {
+      const [a, b] = this.aSchermo(n.x, n.y);
+      if (Math.hypot(px - a, py - (b - 14)) < 13) return n.num;
+    }
+    return null;
+  }
   setStrumento(t) { this.strumento = t; this.cv.style.cursor = t === "mano" ? "grab" : "crosshair"; this.disegna(); }
 
   _prepara() {
@@ -363,6 +374,29 @@ export class Visore {
       puntiDi(ev.pt, ev.chiuso, ev.conta, ev.colore, ev.spessore ?? 2);
     }
     if (this.sel.size) traccia([...this.sel], "#ffd400", 3, true);
+    // note per l'AI: riquadro tratteggiato e segnaposto numerato (rosso aperta, verde fatta)
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (const n of this.note) {
+      const fatta = n.stato === "fatta", ev = this.notaEvid === n.num;
+      const col = fatta ? "#5b9f5b" : "#e0462a";
+      if (n.riquadro) {
+        const [a1, b1] = this.aSchermo(n.riquadro[0], n.riquadro[3]);
+        const [a2, b2] = this.aSchermo(n.riquadro[2], n.riquadro[1]);
+        ctx.save();
+        ctx.setLineDash([8, 5]); ctx.lineWidth = ev ? 3 : 2; ctx.strokeStyle = col;
+        ctx.fillStyle = fatta ? "rgba(91,159,91,.07)" : "rgba(224,70,42,.09)";
+        ctx.fillRect(a1, b1, a2 - a1, b2 - b1); ctx.strokeRect(a1, b1, a2 - a1, b2 - b1);
+        ctx.restore();
+      }
+      const [X, Y] = this.aSchermo(n.x, n.y);
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.arc(X, Y - 14, ev ? 13 : 11, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(X - 5, Y - 6); ctx.lineTo(X, Y); ctx.lineTo(X + 5, Y - 6); ctx.fill();
+      if (ev) { ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(X, Y - 14, 13, 0, Math.PI * 2); ctx.stroke(); }
+      ctx.fillStyle = "#fff"; ctx.font = "700 11px 'IBM Plex Sans', sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(String(n.num), X, Y - 14);
+      ctx.textBaseline = "alphabetic";
+    }
     // misura in corso
     if (this.attivo) {
       const pt = [...this.attivo.pt];
@@ -377,7 +411,13 @@ export class Visore {
       if (this.snap.tipo === "fine") ctx.strokeRect(a - 6, b - 6, 12, 12);
       else { ctx.beginPath(); ctx.moveTo(a, b - 7); ctx.lineTo(a + 7, b + 6); ctx.lineTo(a - 7, b + 6); ctx.closePath(); ctx.stroke(); }
     }
-    if (this.box) {
+    if (this.box && this.strumento === "nota") {
+      const [a, b] = this.box;
+      ctx.save(); ctx.setLineDash([8, 5]); ctx.lineWidth = 2; ctx.strokeStyle = "#e0462a"; ctx.fillStyle = "rgba(224,70,42,.09)";
+      ctx.fillRect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
+      ctx.strokeRect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
+      ctx.restore();
+    } else if (this.box) {
       const [a, b] = this.box;
       const cross = b[0] < a[0];
       ctx.strokeStyle = cross ? "#5dff7a" : "#5ab4ff";
@@ -437,8 +477,13 @@ export class Visore {
       }
       this.cursore = this.aMondo(...p);
       this.snap = this.strumento !== "sel" && this.strumento !== "mano" && !e.altKey ? this.agganci(...p) : null;
-      if (giu && this.strumento === "sel") {
-        if (Math.hypot(p[0] - giu.p[0], p[1] - giu.p[1]) > 5) { mosso = true; this.box = [giu.p, p]; }
+      if (giu && (this.strumento === "sel" || this.strumento === "nota")) {
+        if (Math.hypot(p[0] - giu.p[0], p[1] - giu.p[1]) > 5) {
+          mosso = true;
+          // nel riquadro di una nota gli angoli si agganciano ai vertici del disegno
+          const ag = (q) => { if (this.strumento !== "nota" || e.altKey) return q; const sn = this.agganci(...q); return sn ? this.aSchermo(...sn.p) : q; };
+          this.box = [giu.pa ?? (giu.pa = ag(giu.p)), ag(p)];
+        }
       }
       this.cb.onMove?.(this.snap?.p ?? this.cursore);
       this.disegna();
@@ -454,6 +499,15 @@ export class Visore {
       }
       if (!giu) return;
       const g = giu; giu = null;
+      if (this.box && this.strumento === "nota") {
+        const [a, b] = this.box;
+        this.box = null;
+        const [x0, y0] = this.aMondo(Math.min(a[0], b[0]), Math.max(a[1], b[1]));
+        const [x1, y1] = this.aMondo(Math.max(a[0], b[0]), Math.min(a[1], b[1]));
+        this.cb.onNota?.({ x: x0, y: y1, riquadro: [x0, y0, x1, y1] });
+        this.disegna();
+        return;
+      }
       if (this.box) {
         const [a, b] = this.box;
         this.box = null;
@@ -462,7 +516,14 @@ export class Visore {
         return;
       }
       if (mosso) return;
-      if (this.strumento === "sel") this.cb.onClick?.(this.colpisci(...p), g.shift);
+      const ns = this.notaSotto(...p);
+      if (ns != null && this.strumento !== "mano") { this.cb.onClickNota?.(ns); return; }
+      if (this.strumento === "nota") {
+        const h = this.colpisci(...p);
+        const sn = e.altKey ? null : this.agganci(...p);
+        const [x, y] = sn ? sn.p : this.aMondo(...p);
+        this.cb.onNota?.({ x, y, h: h != null ? [h] : [] });
+      } else if (this.strumento === "sel") this.cb.onClick?.(this.colpisci(...p), g.shift);
       else if (this.strumento !== "mano") {
         const sn = this.agganci(...p);
         this.cb.onPunto?.(sn && !e.altKey ? sn.p : this.aMondo(...p));
@@ -480,7 +541,7 @@ export class Visore {
       this.s *= k;
       this.disegna();
     };
-    const dbl = (e) => { if (this.strumento !== "sel" && this.strumento !== "mano") { e.preventDefault(); this.cb.onFine?.(); } };
+    const dbl = (e) => { if (this.strumento !== "sel" && this.strumento !== "mano" && this.strumento !== "nota") { e.preventDefault(); this.cb.onFine?.(); } };
     const leave = () => { this.cursore = null; this.snap = null; this.cb.onMove?.(null); this.disegna(); };
     const kd = (e) => { if (e.code === "Space" && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && this._sopra) { this.spazio = true; e.preventDefault(); } };
     const ku = (e) => { if (e.code === "Space") this.spazio = false; };
