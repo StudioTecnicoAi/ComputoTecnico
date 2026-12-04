@@ -142,7 +142,7 @@ l'account (pulsante **Accedi all'account** in I miei computi o nel pannello Prez
 inclusi compaiono nell'elenco con «· regionale» e si usano come gli altri, anche dall'AI collegata.
 Si scaricano la prima volta che li scegli e restano salvati sul computer: le volte dopo si aprono subito e
 anche senza internet, e si riscaricano solo quando ne esce una versione nuova. Con **Esci** le copie si
-cancellano. Il pannello parte da **Scegli un prezzario…** (o dall'ultimo che hai usato): nessun prezzario
+cancellano. Il pannello parte da **Scegli un prezzario…** a ogni avvio del programma: nessun prezzario
 si scarica finché non lo scegli.
 
 I prezzari importati restano nella cartella dati del programma (menu **Aiuto › Apri la cartella dei

@@ -61,8 +61,9 @@ export function PannelloPrezzario(props) {
   return <PannelloPrezzarioPieno {...props} />;
 }
 function PannelloPrezzarioPieno({ prezzari, sorgente, voceAttiva, catScelta, liste, aggiungi, applicaAttiva, iniziaDrag, onGestisci }) {
-  // si parte da «Scegli un prezzario…» (o dall'ultimo scelto): niente scaricamenti finché l'utente non sceglie
-  const [pidS, setPid] = useState(() => { try { return localStorage.getItem("cdwg-prezzario") || ""; } catch { return ""; } });
+  // a ogni avvio si parte da «Scegli un prezzario…»: niente scaricamenti finché l'utente non sceglie.
+  // La scelta vale per la sessione (sessionStorage), così resta passando da Disegno a Prezzario o cambiando computo
+  const [pidS, setPid] = useState(() => { try { return sessionStorage.getItem("cdwg-prezzario") || ""; } catch { return ""; } });
   const pid = prezzari.some((x) => x.id === pidS) ? pidS : "";
   const [p, setP] = useState(null);
   const [errore, setErrore] = useState(null);
@@ -75,7 +76,7 @@ function PannelloPrezzarioPieno({ prezzari, sorgente, voceAttiva, catScelta, lis
   useEffect(() => {
     setP(null); setErrore(null); setSel(null); setAperti(new Set());
     if (!pid) return;
-    try { localStorage.setItem("cdwg-prezzario", pid); } catch {}
+    try { sessionStorage.setItem("cdwg-prezzario", pid); localStorage.removeItem("cdwg-prezzario"); } catch {}
     let vivo = true;
     caricaPrezzario(pid, sorgente).then((x) => vivo && setP(x), (e) => vivo && setErrore(String(e?.message || e)));
     return () => { vivo = false; };
