@@ -153,10 +153,21 @@ Tu scrivi in Claude  ──►  Claude usa gli strumenti di ComputoTecnico  ─�
 2. In ComputoTecnico premi **Collega AI › Configura Claude Desktop**.
 3. Chiudi del tutto Claude Desktop (non solo la finestra: icona vicino all'orologio › Esci, oppure
    sul Mac menu Claude › Esci) e riaprilo.
-4. Con un computo aperto in ComputoTecnico, chiedi per esempio:
-   - «Leggi il computo aperto in ComputoTecnico e dimmi quali voci non hanno prezzo»
+4. Apri una **nuova chat** in Claude e, come prima richiesta, scrivi: «Ricollegati a ComputoTecnico
+   desktop, il programma aperto su questo computer: elenca gli strumenti che hai e dimmi quale computo è
+   aperto». (La frase si copia dalla finestra **Collega AI**.) Claude si collega al programma, carica
+   l'elenco degli strumenti e ti chiede il permesso di usarli: puoi consentirlo una volta o sempre.
+5. Poi chiedi quello che ti serve, per esempio:
+   - «Apri il computo Rossi e dimmi quali voci non hanno prezzo»
    - «Aggiungi il massetto di 6 cm per 120 m² nei SOTTOFONDI E MASSETTI, cercandolo nel prezzario»
    - «Metti l'intestazione dello studio e usa la combinazione di colori bordeaux per la stampa»
+
+**Se avevi già collegato ComputoTecnico, o il programma si è appena aggiornato**, premi **Collega AI ›
+Configura di nuovo**, riavvia Claude e ripeti la frase del punto 4 in una nuova chat: le versioni nuove
+possono avere strumenti nuovi, e Claude li vede (e chiede il permesso) solo dopo essersi ricollegato.
+
+In Claude il programma compare come **computotecnico-desktop**. Se usi anche la versione online c'è
+anche il connettore «ComputoTecnico»: vedi *Problemi frequenti* per non confonderli.
 
 ### L'AI misura sul disegno
 

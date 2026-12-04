@@ -624,6 +624,8 @@ body.ridimensiono canvas,body.ridimensiono iframe{pointer-events:none}
 .pzw-esempio th,.pzw-esempio td{padding:4px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 .pzw-esempio th{background:var(--verde-riga);color:var(--ink);font-weight:600;white-space:nowrap}
 .pzw-azioni,.ai-azioni{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px}
+.ai-frase{display:flex;gap:8px;align-items:center;margin:6px 0;padding:8px 10px;border:1px solid var(--linea,#d6dbe1);border-radius:6px;background:var(--sfondo2,#f6f8fa)}
+.ai-frase q{flex:1;font-style:italic;quotes:"«" "»"}
 .pz-vuoto{padding:24px;display:flex;flex-direction:column;gap:8px;align-items:flex-start;max-width:52ch}
 .pz-vuoto p{margin:0}
 .ai-stato{margin:0;display:flex;align-items:center;gap:8px;font-weight:600}

@@ -1,6 +1,8 @@
 // «Collega la tua AI»: spiega e fa la configurazione MCP per Claude Desktop e per le altre app compatibili.
 import React, { useEffect, useState } from "react";
 
+const FRASE = "Ricollegati a ComputoTecnico desktop, il programma aperto su questo computer: elenca gli strumenti che hai e dimmi quale computo è aperto.";
+
 export function CollegaAI({ chiudi, toast }) {
   const [info, setInfo] = useState(null);
   const [fatto, setFatto] = useState(null);
@@ -46,10 +48,19 @@ export function CollegaAI({ chiudi, toast }) {
               </div>
               {fatto && <p className="aiuto ok">Fatto. Configurazione scritta in {fatto}</p>}
             </li>
-            <li>Chiudi del tutto Claude Desktop ({mac ? "menu Claude › Esci" : "icona vicino all'orologio › Esci"}) e riaprilo.</li>
-            <li>Con ComputoTecnico aperto su un computo, scrivi a Claude per esempio: «Nel computo aperto in ComputoTecnico aggiungi il massetto di 6 cm per 120 m² nella categoria SOTTOFONDI E MASSETTI».</li>
+            <li>Chiudi del tutto Claude Desktop ({mac ? "menu Claude › Esci" : "icona vicino all'orologio › Esci"}) e riaprilo. In Claude il programma compare come <b>computotecnico-desktop</b>.</li>
+            <li>
+              Apri una <b>nuova chat</b> in Claude e, come prima richiesta, scrivi:
+              <div className="ai-frase">
+                <q>{FRASE}</q>
+                <button className="btn" onClick={() => copia(FRASE)}>Copia</button>
+              </div>
+              Così Claude si collega al programma, carica l'elenco aggiornato degli strumenti e ti chiede i permessi per quelli nuovi: puoi consentirli una volta o sempre.
+            </li>
+            <li>Poi chiedi quello che ti serve, per esempio: «Apri il computo Rossi e aggiungi il massetto di 6 cm per 120 m² nei SOTTOFONDI E MASSETTI», oppure «Apri la pianta C:\Progetti\Rossi\pianta.dwg e misura i locali».</li>
           </ol>
-          <p className="aiuto">La prima volta Claude chiede il permesso di usare gli strumenti di ComputoTecnico: puoi consentirlo una volta o sempre.</p>
+          <p className="aiuto"><b>Avevi già collegato ComputoTecnico</b>, oppure il programma si è appena aggiornato? Premi <b>Configura di nuovo</b>, riavvia Claude e ripeti la frase qui sopra in una nuova chat: le versioni nuove possono avere strumenti nuovi, e Claude li vede (e chiede il permesso) solo dopo essersi ricollegato.</p>
+          <p className="aiuto"><b>Usi anche ComputoTecnico online?</b> In Claude avrai due connettori: «ComputoTecnico» (online, i computi del tuo account) e «computotecnico-desktop» (questo programma). Per lavorare qui, nella richiesta di' «nel programma sul computer», oppure spegni il connettore online in quella chat (pulsante + › Connettori).</p>
         </section>
 
         <section className="pzw-sez">
