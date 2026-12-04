@@ -7,6 +7,7 @@ const http = require("node:http");
 const crypto = require("node:crypto");
 const { pathToFileURL } = require("node:url");
 const aggiornamenti = require("./aggiornamenti.cjs");
+const account = require("./account.cjs");
 
 const NOME = "ComputoTecnico";
 app.setName(NOME);
@@ -298,4 +299,13 @@ ipcMain.handle("mcp-configura-claude", async () => {
   await fsp.writeFile(cfg, JSON.stringify(dati, null, 2));
   return { ok: true, file: cfg };
 });
+// account di app.studiotecnico.ai (facoltativo): gli errori tornano all'interfaccia con un codice
+const conCodice = (fn) => async (...a) => { try { return { ok: true, dati: await fn(...a) }; } catch (e) { return { ok: false, errore: String(e.message || e), codice: e.codice ?? null, aggiornato: e.aggiornato }; } };
+ipcMain.handle("account-stato", conCodice(() => account.statoAccount()));
+ipcMain.handle("account-accedi", conCodice(async () => { await account.accedi(); if (finestra) { if (finestra.isMinimized()) finestra.restore(); finestra.focus(); } return true; }));
+ipcMain.handle("account-esci", conCodice(() => account.esci()));
+ipcMain.handle("account-richiesta", conCodice((_e, metodo, percorso, corpo) => account.richiesta(String(metodo), String(percorso), corpo)));
+ipcMain.handle("account-disegno", conCodice((_e, id) => account.disegno(String(id))));
+ipcMain.handle("account-regionale", conCodice((_e, id) => account.regionale(String(id))));
+ipcMain.handle("account-carica-disegno", conCodice((_e, modello) => account.caricaDisegno(modello)));
 ipcMain.handle("apri-cartella", (_e, p) => shell.showItemInFolder(p));

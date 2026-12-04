@@ -24,6 +24,11 @@ async function gunzipB64(b64) {
 }
 const sorgentePrezzari = async (id, meta) => {
   if (ONLINE && String(id).startsWith("reg-")) return datiRegionale(id);
+  if (DESKTOP && String(id).startsWith("reg-")) {
+    const r = await window.ctDesktop.account.regionale(id);
+    if (!r.ok) throw new Error(r.errore);
+    return r.dati;
+  }
   if (DESKTOP) return window.ctDesktop.prezzari.leggi(id);
   if (LOCALE) return JSON.parse(new TextDecoder().decode(await LOC.payload("prezzario-" + id)));
   if (PREZZARI.some((x) => x.id === id)) {
@@ -48,7 +53,13 @@ function usePrezzari() {
   const [privati, setPrivati] = useState([]);
   // online: prezzari regionali condivisi, inclusi nella prova e nell'abbonamento
   const [regionali, setRegionali] = useState([]);
-  const aggiornaRegionali = useCallback(() => (ONLINE ? elencoRegionali().then((l) => setRegionali(l.map((x) => ({ ...x, nome: x.nome + " · regionale" }))), () => {}) : Promise.resolve()), []);
+  const aggiornaRegionali = useCallback(() => {
+    const nomina = (l) => setRegionali(l.map((x) => ({ ...x, nome: x.nome + " · regionale" })));
+    if (ONLINE) return elencoRegionali().then(nomina, () => {});
+    // desktop: i prezzari regionali dell'abbonamento, se il programma è collegato all'account
+    if (DESKTOP && window.ctDesktop?.account) return window.ctDesktop.account.richiesta("GET", "/api/regionali").then((r) => (r.ok && Array.isArray(r.dati) ? nomina(r.dati) : setRegionali([])), () => {});
+    return Promise.resolve();
+  }, []);
   useEffect(() => { aggiornaRegionali(); }, []);
   useEffect(() => {
     if (DESKTOP) {
@@ -847,6 +858,11 @@ function App() {
 
   // ---- versione locale: progetto su file + bozza automatica nel browser
   const handleRef = useRef(null);
+  // desktop: computo dell'account aperto ({ id, aggiornato, nome }), in alternativa al file sul disco
+  const [conto, setConto] = useState(null);
+  const contoRef = useRef(null);
+  contoRef.current = conto;
+  const [conflitto, setConflitto] = useState(false); // salvataggio automatico in pausa (modificato altrove)
   const [bozza, setBozza] = useState(null);
   const riprendiBozza = () => {
     const b = bozza;
@@ -854,7 +870,7 @@ function App() {
     ultimo.current = "";
     setModelli(b.modelli ?? {});
     setFileNome(b.fileNome ?? null);
-    handleRef.current = null;
+    handleRef.current = null; setConto(null);
     if (b.base && b.base !== b.json) bozzaRef.current = JSON.parse(b.json);
     setLocale({ id: "locale", nome: b.nome || "Computo", json: b.base ?? b.json, aggiornato: "b" + Date.now() });
   };
@@ -868,7 +884,7 @@ function App() {
       const testo = JSON.stringify({ ...c, _disegni_dati: modelliUsati(c) });
       const r = await LOC.salvaSuFile(nome, testo, handleRef.current, conNome);
       if (!r.ok) return false;
-      handleRef.current = r.handle;
+      handleRef.current = r.handle; setConto(null); // «Salva con nome» di un computo dell'account: ora è un file
       setFileNome(r.nome);
       registraFile(r.handle, c);
       setLocale((d) => ({ ...(d ?? {}), id: "locale", nome: c.intestazione?.oggetto || r.nome, json: JSON.stringify(c), aggiornato: new Date().toISOString() }));
@@ -893,8 +909,38 @@ function App() {
     return () => clearTimeout(t);
   }, [c, modelli, fileNome, doc?.json]);
 
+  const salvaConto = async (auto, sovrascrivi) => {
+    const k = contoRef.current;
+    setSalvo(true);
+    try {
+      // i disegni aperti nel programma e non ancora nell'account si caricano prima del computo
+      let x = c;
+      for (const d of x.disegni ?? []) {
+        if (d.asset || !modelli[d.id]) continue;
+        const r = await window.ctDesktop.account.caricaDisegno(modelli[d.id]);
+        if (r.ok) x = { ...x, disegni: x.disegni.map((g) => (g.id === d.id ? { ...g, asset: r.dati } : g)) };
+      }
+      const r = await chiediConto("PUT", "/api/desktop/computi/" + k.id, { computo: x, totale: K.totale(K.calcola(x)), aggiornato: k.aggiornato, sovrascrivi: !!sovrascrivi });
+      setConto({ ...k, aggiornato: r.aggiornato });
+      setConflitto(false);
+      if (x !== c) applica(() => x);
+      setLocale((d) => ({ ...(d ?? {}), id: "locale", nome: x.intestazione?.oggetto || k.nome, json: JSON.stringify(x), aggiornato: new Date().toISOString() }));
+      if (auto) setUltimoAuto(new Date()); else toast("Salvato nel tuo account");
+      return true;
+    } catch (e) {
+      if (e.codice === 409) {
+        if (auto) { setConflitto(true); toast("Questo computo è stato modificato altrove (app online o AI): il salvataggio automatico è in pausa. Premi Salva per decidere."); return false; }
+        if (confirm("Questo computo è stato modificato altrove (app online o AI) dopo che l'hai aperto qui.\n\nOK: sovrascrivi con la versione che vedi in questo programma.\nAnnulla: non salvare (puoi tenerne una copia sul computer con «Salva con nome»).")) return salvaConto(false, true);
+        return false;
+      }
+      if (auto) setConflitto(true);
+      toast("Salvataggio nell'account non riuscito: " + e.message);
+      return false;
+    } finally { setSalvo(false); }
+  };
   const salva = async (conNome, auto) => {
     if (!c) return false;
+    if (FILE && contoRef.current && conNome !== true) return salvaConto(auto);
     if (FILE) return salvaLocale(conNome === true, auto);
     const db = dbRef.current;
     if (!db) { toast("Salvataggio non disponibile qui: usa Esporta JSON."); return false; }
@@ -929,7 +975,7 @@ function App() {
   const [leggoXls, setLeggoXls] = useState(null);
   const apriComputo = async (file, handle) => {
     if (!file) return;
-    if (FILE) { setBozza(null); handleRef.current = /\.json$/i.test(file.name) ? handle ?? null : null; setFileNome(/\.json$/i.test(file.name) ? file.name : null); setAttiva(null); setAperte(new Set()); }
+    if (FILE) { setConto(null); setBozza(null); handleRef.current = /\.json$/i.test(file.name) ? handle ?? null : null; setFileNome(/\.json$/i.test(file.name) ? file.name : null); setAttiva(null); setAperte(new Set()); }
     if (/\.xls[xm]$/i.test(file.name)) {
       let v;
       setLeggoXls("Leggo l'Excel…");
@@ -958,7 +1004,7 @@ function App() {
   };
   const nuovoComputo = (iniziale = VUOTO()) => {
     ultimo.current = "";
-    if (FILE) { setBozza(null); handleRef.current = null; setFileNome(null); setModelli({}); setAttiva(null); setAperte(new Set()); }
+    if (FILE) { setConto(null); setBozza(null); handleRef.current = null; setFileNome(null); setModelli({}); setAttiva(null); setAperte(new Set()); }
     setLocale({ id: "locale", nome: iniziale.intestazione?.oggetto || "Nuovo computo", json: JSON.stringify(iniziale), aggiornato: new Date().toISOString() });
     setTab("dati"); // si comincia dalle informazioni iniziali
   };
@@ -975,7 +1021,95 @@ function App() {
     window.ctDesktop.computi.registra({ percorso, oggetto: x?.intestazione?.oggetto, committente: x?.intestazione?.committente, codice_pratica: x?.codice_pratica, totale, voci: x?.voci?.length }).catch(() => {});
   }
   // chiude il computo (chiedendo prima di salvare le modifiche) e torna all'elenco
-  const chiudi = () => seSalvato(() => { carica(base); setAttiva(null); setAperte(new Set()); setHome(true); });
+  const chiudi = () => seSalvato(() => { carica(base); setAttiva(null); setAperte(new Set()); setConto(null); setConflitto(false); setHome(true); });
+
+  // ---- desktop: account di app.studiotecnico.ai (facoltativo)
+  const [account, setAccount] = useState({ stato: DESKTOP ? "carico" : "no" });
+  const chiediConto = async (metodo, percorso, corpo) => {
+    const r = await window.ctDesktop.account.richiesta(metodo, percorso, corpo);
+    if (!r.ok) {
+      if (r.codice === "accesso") setAccount({ stato: "no" });
+      throw Object.assign(new Error(r.errore), { codice: r.codice, aggiornato: r.aggiornato });
+    }
+    return r.dati;
+  };
+  const aggiornaAccount = useCallback(async () => {
+    if (!DESKTOP || !window.ctDesktop?.account) return;
+    const s0 = await window.ctDesktop.account.stato();
+    if (!s0.ok || !s0.dati.collegato) { setAccount((a) => ({ stato: "no", inAccesso: a.inAccesso })); return; }
+    setAccount((a) => (a.stato === "ok" ? a : { stato: "carico" }));
+    try {
+      const d = await chiediConto("GET", "/api/desktop/computi");
+      setAccount({ stato: "ok", utente: d.utente, attivo: d.attivo, computi: d.computi });
+    } catch (e) { if (e.codice !== "accesso") setAccount({ stato: "errore", errore: e.message }); }
+  }, []);
+  useEffect(() => { if (home) aggiornaAccount(); }, [home]);
+  const accediAccount = async () => {
+    setAccount((a) => ({ ...a, inAccesso: true }));
+    toast("Si è aperta la pagina dell'account nel browser: accedi e premi «Collega il programma».");
+    const r = await window.ctDesktop.account.accedi();
+    setAccount((a) => ({ ...a, inAccesso: false }));
+    if (!r.ok) { toast("Accesso non riuscito: " + r.errore); return; }
+    toast("Account collegato");
+    aggiornaAccount(); PZ.aggiornaRegionali();
+  };
+  const esciAccount = async () => {
+    if (!confirm("Scollegare il programma dal tuo account?\nI computi restano nell'account: li ritrovi online o ricollegandoti.")) return;
+    await window.ctDesktop.account.esci();
+    setAccount({ stato: "no" }); PZ.aggiornaRegionali();
+  };
+  const apriDaConto = async (id) => {
+    const r = await chiediConto("GET", "/api/desktop/computi/" + encodeURIComponent(id));
+    const v = JSON.parse(r.json);
+    if (!Array.isArray(v.voci)) throw new Error("il computo dell'account non è valido (manca l'elenco «voci»)");
+    delete v._disegni_dati;
+    setBozza(null); handleRef.current = null; setAttiva(null); setAperte(new Set()); setModelli({});
+    setConto({ id: r.id, aggiornato: r.aggiornato, nome: r.nome }); setConflitto(false);
+    setFileNome(r.nome);
+    ultimo.current = "";
+    setLocale({ id: "locale", nome: v.intestazione?.oggetto || r.nome, json: JSON.stringify(v), aggiornato: new Date().toISOString() });
+    setTab("computo"); setHome(false);
+    return r;
+  };
+  const vociConto = useMemo(() => (account.computi ?? []).map((x) => ({ chiave: "account:" + x.id, id: x.id, titolo: x.nome, committente: x.committente, codice: x.codice_pratica, totale: x.totale, quando: x.aggiornato })), [account.computi]);
+  const jsonConto = async (v) => (await chiediConto("GET", "/api/desktop/computi/" + encodeURIComponent(v.id))).json;
+  const azioniConto = {
+    apri: async (v) => { try { await apriDaConto(v.id); } catch (e) { toast("Non riesco ad aprirlo: " + e.message); aggiornaAccount(); } },
+    json: async (v) => {
+      try { await scarica(nomeDi(v, null) + ".computo.json", new Blob([JSON.stringify(JSON.parse(await jsonConto(v)), null, 2)], { type: "application/json" })); }
+      catch (e) { toast("Scaricamento non riuscito: " + e.message); }
+    },
+    excel: async (v) => {
+      try {
+        const cx = K.normalizza(JSON.parse(await jsonConto(v)));
+        const lib = await caricaLib();
+        const r = await lib.generaExcel(cx, aspettoDi(cx, aspettoPredefinito()));
+        await scarica(r.nome + ".xlsx", new Blob([r.xlsx], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+      } catch (e) { toast("Excel non riuscito: " + (e?.message || e)); }
+    },
+    elimina: async (v) => {
+      if (!confirm(`Eliminare dal tuo account il computo «${v.titolo}»?\nNon si può annullare: se vuoi tenerne una copia, scaricalo prima.`)) return;
+      try { await chiediConto("DELETE", "/api/desktop/computi/" + encodeURIComponent(v.id)); toast("Computo eliminato dall'account"); }
+      catch (e) { toast("Eliminazione non riuscita: " + e.message); }
+      aggiornaAccount();
+    },
+  };
+  // copia nell'account di un computo che sta sul computer (con i disegni salvati nel file)
+  const copiaNelConto = async (v) => {
+    try {
+      const x = JSON.parse(await testoDi(v));
+      const dati = x._disegni_dati ?? {};
+      delete x._disegni_dati;
+      for (const d of x.disegni ?? []) {
+        if (!dati[d.id]) continue;
+        const r = await window.ctDesktop.account.caricaDisegno(dati[d.id]);
+        if (r.ok) d.asset = r.dati;
+      }
+      await chiediConto("POST", "/api/desktop/computi", { computo: x, totale: K.totale(K.calcola(K.normalizza(x))) });
+      toast("Copiato nel tuo account: lo trovi anche online");
+      aggiornaAccount();
+    } catch (e) { toast("Copia non riuscita: " + e.message); }
+  };
   const entra = (fn) => async (...a) => { await fn(...a); setHome(false); };
   const vociHome = useMemo(() => (DESKTOP
     ? (recenti ?? []).map((x) => ({ chiave: x.percorso, percorso: x.percorso, titolo: x.oggetto || x.nome, committente: x.committente, codice: x.codice_pratica, totale: x.totale, quando: x.modificato || x.aperto, nota: x.percorso, mancante: !x.esiste }))
@@ -1041,6 +1175,7 @@ function App() {
       } catch { toast("Eliminazione non riuscita: riprova."); }
     },
     mostra: DESKTOP ? (v) => window.ctDesktop.apriCartella(v.percorso) : undefined,
+    copiaNelConto: DESKTOP && account.stato === "ok" && account.attivo ? copiaNelConto : undefined,
   };
 
   // ---- disegni
@@ -1063,7 +1198,11 @@ function App() {
     try {
       const a = await getAssets();
       let m;
-      if (a?.leggi) m = await a.leggi(d.asset);
+      if (DESKTOP && window.ctDesktop?.account) {
+        const r = await window.ctDesktop.account.disegno(d.asset);
+        if (!r.ok) throw new Error(r.errore);
+        m = r.dati;
+      } else if (a?.leggi) m = await a.leggi(d.asset);
       else {
         const r = await fetch("/_blob/" + d.asset);
         if (!r.ok) throw new Error();
@@ -1162,10 +1301,15 @@ function App() {
   computiAiRef.current = {
     elenco: async () => {
       const l = await window.ctDesktop.computi.elenco();
-      return l.map((x) => ({ percorso: x.percorso, oggetto: x.oggetto || x.nome, committente: x.committente || undefined, codice_pratica: x.codice_pratica || undefined, totale: x.totale, ultima_apertura: x.modificato || x.aperto, ...(x.esiste ? {} : { file_mancante: true }), ...(handleRef.current === x.percorso && !home ? { aperto_ora: true } : {}) }));
+      const conti = account.stato === "ok" ? account.computi.map((x) => ({ percorso: "account:" + x.id, oggetto: x.nome, committente: x.committente, codice_pratica: x.codice_pratica, totale: x.totale, ultima_modifica: x.aggiornato, nel_tuo_account: true, ...(conto?.id === x.id && !home ? { aperto_ora: true } : {}) })) : [];
+      return [...conti, ...l.map((x) => ({ percorso: x.percorso, oggetto: x.oggetto || x.nome, committente: x.committente || undefined, codice_pratica: x.codice_pratica || undefined, totale: x.totale, ultima_apertura: x.modificato || x.aperto, ...(x.esiste ? {} : { file_mancante: true }), ...(handleRef.current === x.percorso && !home ? { aperto_ora: true } : {}) }))];
     },
     apri: async (percorso) => {
       if (!home && sporco) throw new Error("il computo aperto ha modifiche non salvate: chiedi all'utente di salvarlo (o di chiuderlo) prima di aprirne un altro");
+      if (percorso.startsWith("account:")) {
+        const r = await apriDaConto(percorso.slice(8));
+        return { aperto: r.nome, nel_tuo_account: true, nota: "le modifiche si salvano da sole nell'account" };
+      }
       const l = await window.ctDesktop.computi.elenco();
       const v = l.find((x) => x.percorso === percorso);
       if (!v) throw new Error("questo file non è nell'elenco dei computi del programma: usa elenca_computi, oppure chiedi all'utente di aprirlo con «Apri un file…»");
@@ -1316,7 +1460,7 @@ function App() {
     if (!DESKTOP) return;
     const avviso = (t) => toast("AI collegata: " + t);
     const computi = [
-      { name: "elenca_computi", description: "Elenca i computi che l'utente ha aperto o salvato con il programma (percorso del file, oggetto, committente, totale), indicando quello aperto ora.", inputSchema: { type: "object", properties: {} }, execute: async () => JSON.stringify(await computiAiRef.current.elenco()) },
+      { name: "elenca_computi", description: "Elenca i computi che l'utente ha aperto o salvato con il programma (percorso del file, oggetto, committente, totale) e, se ha collegato il suo account studiotecnico.ai, anche quelli dell'account (percorso «account:…», nel_tuo_account), indicando quello aperto ora.", inputSchema: { type: "object", properties: {} }, execute: async () => JSON.stringify(await computiAiRef.current.elenco()) },
       { name: "apri_computo", description: "Apre nel programma un computo dell'elenco (percorso da elenca_computi). Serve quando nel programma non c'è un computo aperto o l'utente vuole lavorare su un altro.", inputSchema: { type: "object", properties: { percorso: { type: "string" } }, required: ["percorso"] }, execute: async ({ percorso }) => JSON.stringify(await computiAiRef.current.apri(String(percorso))) },
       { name: "crea_computo", description: "Crea e apre nel programma un computo nuovo, vuoto, con le categorie predefinite. Poi l'utente lo salva su file.", inputSchema: { type: "object", properties: { oggetto: { type: "string" }, committente: { type: "string" }, comune: { type: "string" } }, required: ["oggetto"] }, execute: async (a) => JSON.stringify(computiAiRef.current.crea(a)) },
     ];
@@ -1456,7 +1600,7 @@ function App() {
   // il programma desktop lo legge prima di chiudersi (avviso per le modifiche non salvate)
   if (DESKTOP) window.__ctDaSalvare = !home && !!c && sporco;
   // salvataggio automatico: online sui computi già in archivio, in locale sul file già salvato una volta
-  const puoAuto = FILE ? !!handleRef.current : !!doc && doc.id !== "locale" && !!dbRef.current;
+  const puoAuto = FILE ? (!!handleRef.current || (!!conto && !conflitto)) : !!doc && doc.id !== "locale" && !!dbRef.current;
   useEffect(() => {
     if (!sporco || salvo || !puoAuto || pendente) return;
     const t = setTimeout(() => salva(false, true), 2500);
@@ -1478,7 +1622,7 @@ function App() {
           <>
             {CON_HOME && <button className="btn" onClick={chiudi} title="Chiudi il computo e torna a I miei computi">Chiudi</button>}
             <span className="file-locale" title={fileNome ? "File progetto: " + fileNome : "Progetto non ancora salvato su file"}>
-              <span className="lbl">{DESKTOP ? "File" : "Locale"}</span> {fileNome || "computo non salvato"}{sporco ? " •" : ""}
+              <span className="lbl">{DESKTOP ? (conto ? "Account" : "File") : "Locale"}</span> {fileNome || "computo non salvato"}{sporco ? " •" : ""}
             </span>
             {!CON_HOME && <button className="btn" onClick={() => seSalvato(nuovoComputo)}>Nuovo</button>}
             {!CON_HOME && <button className="btn" onClick={() => seSalvato(async () => { const r = await LOC.apriConPicker(); if (r?.file) apriComputo(r.file, r.handle); else if (!r) apriInput.current?.click(); })}>Apri…</button>}
@@ -1535,6 +1679,7 @@ function App() {
           caricamento={DESKTOP ? recenti === null : stato === "attesa"}
           desktop={DESKTOP}
           azioni={azioniHome}
+          account={DESKTOP && window.ctDesktop?.account ? { ...account, voci: vociConto, accedi: accediAccount, esci: esciAccount, aggiorna: aggiornaAccount, azioni: azioniConto } : null}
           nuovo={() => { nuovoComputo(); setHome(false); }}
           importa={DESKTOP
             ? <button className="btn" onClick={async () => { const r = await LOC.apriConPicker(); if (r?.file) entra(apriComputo)(r.file, r.handle); }}>Apri un file…</button>

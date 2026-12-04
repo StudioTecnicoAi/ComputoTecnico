@@ -1,5 +1,6 @@
 // Pagina iniziale «I miei computi»: elenco dei computi salvati, con apri, scarica ed elimina.
-// Online i computi sono quelli dell'account; nel programma desktop sono i file aperti o salvati di recente.
+// Online i computi sono quelli dell'account; nel programma desktop sono i file aperti o salvati di recente
+// e, se l'utente ha collegato l'account di app.studiotecnico.ai, anche i computi dell'account.
 import React, { useMemo, useState } from "react";
 
 const euro = (n) => (Number(n) || 0).toLocaleString("it-IT", { style: "currency", currency: "EUR" });
@@ -13,22 +14,66 @@ const data = (iso) => {
     : d.toLocaleDateString("it-IT", { day: "numeric", month: "short", year: d.getFullYear() === oggi.getFullYear() ? undefined : "numeric" });
 };
 
+function Righe({ voci, azioni, desktop, conto, lavoro, esegui, menu, setMenu }) {
+  return (
+    <ul className="home-lista">
+      {voci.map((v) => (
+        <li key={v.chiave} className={"home-voce" + (v.mancante ? " mancante" : "")}>
+          <button className="home-apri" onClick={() => !v.mancante && azioni.apri(v)} disabled={v.mancante || lavoro === v.chiave} title={v.mancante ? "Il file non si trova più in questa posizione" : "Apri il computo"}>
+            <span className="home-titolo">{v.titolo || "Computo senza titolo"}</span>
+            {v.committente && <span className="home-committente">{v.committente}</span>}
+            <span className="home-dett">
+              {v.codice && <span className="home-codice">{v.codice}</span>}
+              {v.mancante ? <span className="home-err">file non trovato</span> : <span>{euro(v.totale)}</span>}
+              {v.quando && <span>{data(v.quando)}</span>}
+            </span>
+            {v.nota && <span className="home-nota" title={v.nota}>{v.nota}</span>}
+          </button>
+          <span className="home-comandi">
+            {!v.mancante && (
+              <span className="home-menu">
+                <button className="btn" onClick={() => setMenu(menu === v.chiave ? null : v.chiave)} aria-expanded={menu === v.chiave} disabled={lavoro === v.chiave}>
+                  {lavoro === v.chiave ? "Attendi…" : "Scarica"}
+                </button>
+                {menu === v.chiave && (
+                  <span className="home-tendina" role="menu">
+                    <button role="menuitem" onClick={() => esegui(v, azioni.json)}>{conto ? "Salva sul computer (JSON)" : desktop ? "Salva una copia (JSON)" : "File del computo (JSON)"}</button>
+                    <button role="menuitem" onClick={() => esegui(v, azioni.excel)}>Excel</button>
+                    {azioni.copiaNelConto && <button role="menuitem" onClick={() => esegui(v, azioni.copiaNelConto)}>Copia nel tuo account</button>}
+                    {desktop && !conto && azioni.mostra && <button role="menuitem" onClick={() => { setMenu(null); azioni.mostra(v); }}>Mostra nella cartella</button>}
+                  </span>
+                )}
+              </span>
+            )}
+            <button className="btn" onClick={() => esegui(v, azioni.elimina)} disabled={lavoro === v.chiave}>{v.mancante ? "Togli" : "Elimina"}</button>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * voci: [{ chiave, titolo, codice, totale, quando, nota?, mancante? }]
- * azioni: { apri(v), json(v), excel(v), elimina(v), mostra?(v) }
+ * azioni: { apri(v), json(v), excel(v), elimina(v), mostra?(v), copiaNelConto?(v) }
+ * account (solo desktop): { stato: "no"|"carico"|"ok"|"errore", utente, attivo, voci, errore, inAccesso, accedi(), esci(), aggiorna(), azioni }
  */
-export function ElencoComputi({ voci, caricamento, desktop, azioni, nuovo, importa, avviso }) {
+export function ElencoComputi({ voci, caricamento, desktop, azioni, nuovo, importa, avviso, account }) {
   const [q, setQ] = useState("");
   const [menu, setMenu] = useState(null); // chiave della voce con il menu «Scarica» aperto
   const [lavoro, setLavoro] = useState(null);
-  const visibili = useMemo(() => {
+  const filtra = (l) => {
     const t = q.trim().toLowerCase();
-    return t ? voci.filter((v) => [v.titolo, v.committente, v.codice, v.nota].some((x) => String(x ?? "").toLowerCase().includes(t))) : voci;
-  }, [voci, q]);
+    return t ? l.filter((v) => [v.titolo, v.committente, v.codice, v.nota].some((x) => String(x ?? "").toLowerCase().includes(t))) : l;
+  };
+  const visibili = useMemo(() => filtra(voci), [voci, q]);
+  const vociConto = account?.stato === "ok" ? account.voci : [];
+  const visibiliConto = useMemo(() => filtra(vociConto), [vociConto, q]);
   const esegui = async (v, fn) => {
     setMenu(null); setLavoro(v.chiave);
     try { await fn(v); } finally { setLavoro(null); }
   };
+  const comuni = { desktop, lavoro, esegui, menu, setMenu };
 
   return (
     <main className="home-computi">
@@ -47,9 +92,11 @@ export function ElencoComputi({ voci, caricamento, desktop, azioni, nuovo, impor
         </div>
       </div>
       {avviso}
-      {voci.length > 4 && (
+      {voci.length + vociConto.length > 4 && (
         <input className="campo home-cerca" type="search" placeholder="Cerca per oggetto, committente, codice pratica o file" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Cerca nei computi" />
       )}
+
+      {account && <h2 className="home-sez">Su questo computer</h2>}
       {caricamento && <p className="aiuto">Carico i computi…</p>}
       {!caricamento && !voci.length && (
         <div className="home-vuoto">
@@ -57,42 +104,41 @@ export function ElencoComputi({ voci, caricamento, desktop, azioni, nuovo, impor
           <p className="aiuto">Crea un computo nuovo, oppure apri un file JSON o Excel di ComputoTecnico.</p>
         </div>
       )}
-      {!!visibili.length && (
-        <ul className="home-lista">
-          {visibili.map((v) => (
-            <li key={v.chiave} className={"home-voce" + (v.mancante ? " mancante" : "")}>
-              <button className="home-apri" onClick={() => !v.mancante && azioni.apri(v)} disabled={v.mancante || lavoro === v.chiave} title={v.mancante ? "Il file non si trova più in questa posizione" : "Apri il computo"}>
-                <span className="home-titolo">{v.titolo || "Computo senza titolo"}</span>
-                {v.committente && <span className="home-committente">{v.committente}</span>}
-                <span className="home-dett">
-                  {v.codice && <span className="home-codice">{v.codice}</span>}
-                  {v.mancante ? <span className="home-err">file non trovato</span> : <span>{euro(v.totale)}</span>}
-                  {v.quando && <span>{data(v.quando)}</span>}
-                </span>
-                {v.nota && <span className="home-nota" title={v.nota}>{v.nota}</span>}
-              </button>
-              <span className="home-comandi">
-                {!v.mancante && (
-                  <span className="home-menu">
-                    <button className="btn" onClick={() => setMenu(menu === v.chiave ? null : v.chiave)} aria-expanded={menu === v.chiave} disabled={lavoro === v.chiave}>
-                      {lavoro === v.chiave ? "Attendi…" : "Scarica"}
-                    </button>
-                    {menu === v.chiave && (
-                      <span className="home-tendina" role="menu">
-                        <button role="menuitem" onClick={() => esegui(v, azioni.json)}>{desktop ? "Salva una copia (JSON)" : "File del computo (JSON)"}</button>
-                        <button role="menuitem" onClick={() => esegui(v, azioni.excel)}>Excel</button>
-                        {desktop && azioni.mostra && <button role="menuitem" onClick={() => { setMenu(null); azioni.mostra(v); }}>Mostra nella cartella</button>}
-                      </span>
-                    )}
-                  </span>
-                )}
-                <button className="btn" onClick={() => esegui(v, azioni.elimina)} disabled={lavoro === v.chiave}>{v.mancante ? "Togli" : "Elimina"}</button>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+      {!!visibili.length && <Righe voci={visibili} azioni={azioni} {...comuni} />}
       {!caricamento && voci.length > 0 && !visibili.length && <p className="aiuto">Nessun computo corrisponde alla ricerca.</p>}
+
+      {account && (
+        <section className="home-conto">
+          <div className="home-sez-testa">
+            <h2 className="home-sez">Nel tuo account</h2>
+            {account.stato === "ok" && (
+              <span className="home-conto-chi">
+                {account.utente?.email}
+                <button className="link" onClick={account.aggiorna}>Aggiorna</button>
+                <button className="link" onClick={account.esci}>Esci</button>
+              </span>
+            )}
+          </div>
+          {account.stato === "no" && (
+            <div className="home-vuoto">
+              <p>Hai ComputoTecnico online (app.studiotecnico.ai)? Collega l'account per vedere qui anche i computi salvati online, aprirli e salvarli direttamente nell'account.</p>
+              <p className="aiuto">Facoltativo: il programma funziona completo anche senza account.</p>
+              <div className="home-azioni">
+                <button className="btn" onClick={account.accedi} disabled={account.inAccesso}>{account.inAccesso ? "Completa l'accesso nel browser…" : "Accedi all'account"}</button>
+              </div>
+            </div>
+          )}
+          {account.stato === "carico" && <p className="aiuto">Carico i computi dell'account…</p>}
+          {account.stato === "errore" && (
+            <p className="aiuto">Non riesco a leggere l'account: {account.errore} <button className="link" onClick={account.aggiorna}>Riprova</button></p>
+          )}
+          {account.stato === "ok" && !account.attivo && (
+            <p className="aiuto home-err">La prova è finita: puoi aprire e scaricare i computi dell'account, ma per salvarli serve l'abbonamento (app.studiotecnico.ai/account).</p>
+          )}
+          {account.stato === "ok" && !vociConto.length && <p className="aiuto">Nel tuo account non ci sono ancora computi. Per copiarne uno dal computer: Scarica › Copia nel tuo account.</p>}
+          {!!visibiliConto.length && <Righe voci={visibiliConto} azioni={account.azioni} conto {...comuni} />}
+        </section>
+      )}
     </main>
   );
 }

@@ -4,7 +4,9 @@ ComputoTecnico è un programma gratuito per fare **computi metrici estimativi**,
 direttamente dai **disegni DWG e DXF**, con i **prezzari** che scegli tu e, se vuoi, con l'aiuto
 della **tua AI** (Claude o un'altra app compatibile).
 
-Tutto resta sul tuo computer: computi, disegni e prezzari non vengono inviati a nessuno.
+Tutto resta sul tuo computer: computi, disegni e prezzari non vengono inviati a nessuno. L'unica
+eccezione è se scegli di collegare il tuo account di ComputoTecnico online (vedi «Il tuo account
+online», più sotto).
 
 ---
 
@@ -71,6 +73,31 @@ spostato o cancellato, compare come «file non trovato» e puoi toglierlo dall'e
 
 Se il programma si chiude prima del salvataggio, alla riapertura ti propone di **riprendere** il
 lavoro non salvato.
+
+### Il tuo account online (facoltativo)
+
+Se usi anche **ComputoTecnico online** (app.studiotecnico.ai, con la prova o l'abbonamento), puoi
+collegare il programma al tuo account. Senza account il programma resta gratuito e completo.
+
+1. In **I miei computi**, nella parte **Nel tuo account**, premi **Accedi all'account**.
+2. Si apre il browser: accedi (se non l'hai già fatto) e premi **Collega il programma**. Poi torna
+   al programma.
+
+Da quel momento I miei computi mostra due gruppi:
+
+- **Su questo computer**: i file `.computo.json`, come sempre;
+- **Nel tuo account**: i computi salvati online. Li apri, li modifichi e il programma li salva
+  direttamente nell'account (in alto compare **Account** al posto di **File**), quindi li ritrovi
+  anche nel browser. Se lo stesso computo è stato modificato nel frattempo altrove (nell'app online o
+  dall'AI collegata online), il programma te lo dice e scegli tu se sovrascrivere. Puoi sempre tenerne
+  una copia sul computer con **Salva con nome…** oppure con **Scarica › Salva sul computer (JSON)**.
+
+Per portare un file nell'account: **Scarica › Copia nel tuo account**, sulla riga del computo. Anche i
+disegni collegati vengono copiati.
+
+Con l'account collegato trovi nel pannello Prezzario anche i **prezzari regionali** inclusi
+nell'abbonamento. Per scollegare il programma: **Esci**, accanto al tuo indirizzo email. I computi
+restano nell'account.
 
 ## 3. Misure dal disegno
 

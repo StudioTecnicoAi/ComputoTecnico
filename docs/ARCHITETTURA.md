@@ -52,6 +52,7 @@ desktop/
   preload.cjs       ponte sicuro tra interfaccia e sistema (window.ctDesktop)
   mcp.cjs           server MCP che lanciano Claude Desktop & co.
   aggiornamenti.cjs controllo e installazione degli aggiornamenti dalle release di GitHub
+  account.cjs       collegamento facoltativo all'account di app.studiotecnico.ai
 scripts/build.mjs   build di tutte le uscite
 build/              icone degli installatori
 .github/workflows/rilascio.yml   build e rilascio automatico
@@ -133,6 +134,20 @@ Comandi: `npm run desktop` (prova), `npm run pacchetto:win|mac|linux` (installat
   dati grandi (prezzari) sono divisi in un indice leggero più parti per capitolo caricate solo quando servono.
 - Il server non sa leggere i DWG: quando l'utente apre un disegno nell'app, il modello già convertito (JSON
   compresso) va tra i suoi file privati con un record `Disegno`; gli strumenti sul disegno lo leggono da lì.
+
+### Il desktop collegato all'account (facoltativo)
+
+- Accesso: `account.cjs` apre un server HTTP su `127.0.0.1` (porta casuale) e nel browser la pagina
+  `/desktop?porta=…&stato=…` dell'app online. Con «Collega il programma» la pagina rimanda il token di sessione a
+  `http://127.0.0.1:<porta>/accesso`; il programma controlla `stato`, verifica il token e lo salva in
+  `userData/account.json`, cifrato con `safeStorage` quando il sistema lo permette.
+- Il token resta nel processo principale. L'interfaccia chiede solo le operazioni ammesse (`/api/desktop/*`,
+  `/api/regionali*`) tramite `window.ctDesktop.account`.
+- API dell'app online (`src/lib/desktop.server.js`): elenco, apertura, creazione, salvataggio ed eliminazione dei
+  computi, caricamento e lettura dei disegni. Creare e salvare richiede la prova o l'abbonamento attivo (402). Il
+  salvataggio manda `aggiornato` (la `updated_date` letta all'apertura): se nel frattempo è cambiata, risponde 409
+  e il programma chiede se sovrascrivere (con `sovrascrivi: true`).
+- I disegni di un computo dell'account vanno tra i file privati come online (record `Disegno`, campo `asset`).
 
 ## 8. Ricetta per una nuova app dello stesso tipo
 
