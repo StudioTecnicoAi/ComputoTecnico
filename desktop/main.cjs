@@ -301,6 +301,9 @@ ipcMain.handle("mcp-configura-claude", async () => {
 });
 // account di app.studiotecnico.ai (facoltativo): gli errori tornano all'interfaccia con un codice
 const conCodice = (fn) => async (...a) => { try { return { ok: true, dati: await fn(...a) }; } catch (e) { return { ok: false, errore: String(e.message || e), codice: e.codice ?? null, aggiornato: e.aggiornato }; } };
+// pulsante «Verifica aggiornamenti» nella pagina iniziale (lo stesso controllo del menu Aiuto)
+ipcMain.handle("aggiornamenti-verifica", () => controllaAggiornamenti(true));
+ipcMain.handle("versione", () => app.getVersion());
 ipcMain.handle("account-stato", conCodice(() => account.statoAccount()));
 ipcMain.handle("account-accedi", conCodice(async () => { await account.accedi(); if (finestra) { if (finestra.isMinimized()) finestra.restore(); finestra.focus(); } return true; }));
 ipcMain.handle("account-esci", conCodice(() => account.esci()));

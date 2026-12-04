@@ -1,7 +1,7 @@
 // Pagina iniziale «I miei computi»: elenco dei computi salvati, con apri, scarica ed elimina.
 // Online i computi sono quelli dell'account; nel programma desktop sono i file aperti o salvati di recente
 // e, se l'utente ha collegato l'account di app.studiotecnico.ai, anche i computi dell'account.
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 
 const euro = (n) => (Number(n) || 0).toLocaleString("it-IT", { style: "currency", currency: "EUR" });
 const data = (iso) => {
@@ -60,6 +60,10 @@ function Righe({ voci, azioni, desktop, conto, lavoro, esegui, menu, setMenu }) 
  */
 export function ElencoComputi({ voci, caricamento, desktop, azioni, nuovo, importa, avviso, account }) {
   const [q, setQ] = useState("");
+  const [versione, setVersione] = useState(null);
+  const [verifico, setVerifico] = useState(false);
+  useEffect(() => { if (desktop && window.ctDesktop?.versione) window.ctDesktop.versione().then(setVersione, () => {}); }, [desktop]);
+  const verifica = async () => { setVerifico(true); try { await window.ctDesktop.verificaAggiornamenti(); } finally { setVerifico(false); } };
   const [menu, setMenu] = useState(null); // chiave della voce con il menu «Scarica» aperto
   const [lavoro, setLavoro] = useState(null);
   const filtra = (l) => {
@@ -138,6 +142,12 @@ export function ElencoComputi({ voci, caricamento, desktop, azioni, nuovo, impor
           {account.stato === "ok" && !vociConto.length && <p className="aiuto">Nel tuo account non ci sono ancora computi. Per copiarne uno dal computer: Scarica › Copia nel tuo account.</p>}
           {!!visibiliConto.length && <Righe voci={visibiliConto} azioni={account.azioni} conto {...comuni} />}
         </section>
+      )}
+      {desktop && window.ctDesktop?.verificaAggiornamenti && (
+        <footer className="home-piede">
+          {versione && <span>ComputoTecnico {versione}</span>}
+          <button className="btn" onClick={verifica} disabled={verifico}>{verifico ? "Controllo…" : "Verifica aggiornamenti"}</button>
+        </footer>
       )}
     </main>
   );

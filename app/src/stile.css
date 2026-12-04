@@ -653,11 +653,12 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center}
 .home-testa .aiuto{margin:0}
 .home-azioni{display:flex;flex-wrap:wrap;gap:8px}
 .home-cerca{display:block;width:100%;box-sizing:border-box;margin-bottom:12px}
-.home-vuoto{border:1px dashed var(--line-2);border-radius:8px;padding:28px 20px;text-align:center;background:var(--panel)}
+.home-vuoto{box-sizing:border-box;border:1px dashed var(--line-2);border-radius:8px;padding:28px 20px;text-align:center;background:var(--panel)}
 .home-vuoto p{margin:4px 0}
 .home-sez{font-size:15px;font-weight:600;margin:22px 0 8px;color:var(--ink-2,inherit)}
 .home-computi>.home-sez{margin:22px auto 8px}
 .home-conto{margin-top:10px}
+.home-piede{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap;margin-top:32px;padding-top:14px;border-top:1px solid var(--line);font-size:13px;color:var(--muted,#667)}
 .home-sez-testa{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .home-conto-chi{display:flex;align-items:baseline;gap:10px;font-size:13px;color:var(--muted,#667);min-width:0;overflow-wrap:anywhere}
 .home-conto .home-vuoto .home-azioni{justify-content:center;margin-top:10px}

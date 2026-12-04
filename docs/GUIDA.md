@@ -49,6 +49,13 @@ Scarica il file `.AppImage`, rendilo eseguibile (tasto destro › Proprietà ›
 
 ---
 
+### Aggiornamenti
+
+ComputoTecnico controlla da solo, una volta al giorno all'avvio, se c'è una versione nuova e te la propone:
+la scarica e la installa quando confermi, dopo aver chiuso il computo aperto (prima ti chiede se salvarlo).
+Per controllare subito: pulsante **Verifica aggiornamenti** in fondo a **I miei computi**, accanto al numero
+di versione, oppure menu **Aiuto › Verifica aggiornamenti…**. Non serve disinstallare la versione precedente.
+
 ## 2. Il primo computo
 
 All'avvio ComputoTecnico mostra **I miei computi**: l'elenco dei computi che hai aperto o salvato

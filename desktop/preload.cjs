@@ -14,6 +14,8 @@ contextBridge.exposeInMainWorld("ctDesktop", {
   salvaCopia: (nome, dati) => ipcRenderer.invoke("salva-copia", nome, dati),
   apriCartella: (p) => ipcRenderer.invoke("apri-cartella", p),
   leggiDisegno: (percorso) => ipcRenderer.invoke("disegno-leggi", percorso),
+  versione: () => ipcRenderer.invoke("versione"),
+  verificaAggiornamenti: () => ipcRenderer.invoke("aggiornamenti-verifica"),
   // account di app.studiotecnico.ai: ogni funzione risponde { ok, dati } oppure { ok:false, errore, codice }
   account: {
     stato: () => ipcRenderer.invoke("account-stato"),
