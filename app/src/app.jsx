@@ -57,7 +57,7 @@ function usePrezzari() {
     const nomina = (l) => setRegionali(l.map((x) => ({ ...x, nome: x.nome + " · regionale" })));
     if (ONLINE) return elencoRegionali().then(nomina, () => {});
     // desktop: i prezzari regionali dell'abbonamento, se il programma è collegato all'account
-    if (DESKTOP && window.ctDesktop?.account) return window.ctDesktop.account.richiesta("GET", "/api/regionali").then((r) => (r.ok && Array.isArray(r.dati) ? nomina(r.dati) : setRegionali([])), () => {});
+    if (DESKTOP && window.ctDesktop?.account) return window.ctDesktop.account.regionali().then((r) => (r.ok && Array.isArray(r.dati) ? nomina(r.dati) : setRegionali([])), () => {});
     return Promise.resolve();
   }, []);
   useEffect(() => { aggiornaRegionali(); }, []);
@@ -1446,7 +1446,7 @@ function App() {
   };
   const PZ = usePrezzari();
   // prezzari regionali dell'abbonamento: si caricano appena l'account risulta collegato (anche all'avvio)
-  useEffect(() => { if (DESKTOP && (account.stato === "ok" || account.stato === "no")) PZ.aggiornaRegionali(); }, [account.stato]);
+  useEffect(() => { if (DESKTOP && account.stato !== "carico") PZ.aggiornaRegionali(); }, [account.stato]);
   const prezzari = PZ.lista;
   const [gestPz, setGestPz] = useState(false);
   const [collega, setCollega] = useState(false);

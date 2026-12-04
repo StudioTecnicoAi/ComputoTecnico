@@ -25,6 +25,7 @@ contextBridge.exposeInMainWorld("ctDesktop", {
     disegno: (id) => ipcRenderer.invoke("account-disegno", id),
     caricaDisegno: (modello) => ipcRenderer.invoke("account-carica-disegno", modello),
     regionale: (id) => ipcRenderer.invoke("account-regionale", id),
+    regionali: () => ipcRenderer.invoke("account-regionali"),
   },
   computi: {
     elenco: () => ipcRenderer.invoke("computi-elenco"),

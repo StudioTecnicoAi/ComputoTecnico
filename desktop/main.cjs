@@ -340,6 +340,7 @@ ipcMain.handle("account-accedi", conCodice(async () => { await account.accedi();
 ipcMain.handle("account-esci", conCodice(() => account.esci()));
 ipcMain.handle("account-richiesta", conCodice((_e, metodo, percorso, corpo) => account.richiesta(String(metodo), String(percorso), corpo)));
 ipcMain.handle("account-disegno", conCodice((_e, id) => account.disegno(String(id))));
+ipcMain.handle("account-regionali", conCodice(() => account.elencoRegionali()));
 ipcMain.handle("account-regionale", conCodice((_e, id) => account.regionale(String(id))));
 ipcMain.handle("account-carica-disegno", conCodice((_e, modello) => account.caricaDisegno(modello)));
 ipcMain.handle("apri-cartella", (_e, p) => shell.showItemInFolder(p));

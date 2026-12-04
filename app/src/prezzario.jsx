@@ -61,8 +61,9 @@ export function PannelloPrezzario(props) {
   return <PannelloPrezzarioPieno {...props} />;
 }
 function PannelloPrezzarioPieno({ prezzari, sorgente, voceAttiva, catScelta, liste, aggiungi, applicaAttiva, iniziaDrag, onGestisci }) {
-  const [pidS, setPid] = useState(() => { try { return localStorage.getItem("cdwg-prezzario") || prezzari[0].id; } catch { return prezzari[0].id; } });
-  const pid = prezzari.some((x) => x.id === pidS) ? pidS : prezzari[0].id;
+  // si parte da «Scegli un prezzario…» (o dall'ultimo scelto): niente scaricamenti finché l'utente non sceglie
+  const [pidS, setPid] = useState(() => { try { return localStorage.getItem("cdwg-prezzario") || ""; } catch { return ""; } });
+  const pid = prezzari.some((x) => x.id === pidS) ? pidS : "";
   const [p, setP] = useState(null);
   const [errore, setErrore] = useState(null);
   const [q, setQ] = useState("");
@@ -73,6 +74,7 @@ function PannelloPrezzarioPieno({ prezzari, sorgente, voceAttiva, catScelta, lis
   const [cat, setCat] = useState("");
   useEffect(() => {
     setP(null); setErrore(null); setSel(null); setAperti(new Set());
+    if (!pid) return;
     try { localStorage.setItem("cdwg-prezzario", pid); } catch {}
     let vivo = true;
     caricaPrezzario(pid, sorgente).then((x) => vivo && setP(x), (e) => vivo && setErrore(String(e?.message || e)));
@@ -89,6 +91,7 @@ function PannelloPrezzarioPieno({ prezzari, sorgente, voceAttiva, catScelta, lis
     <section className="pannello-pz" aria-label="Prezzario">
       <div className="pz-barra">
         <select className="campo stretto" value={pid} onChange={(e) => setPid(e.target.value)} aria-label="Prezzario">
+          {!pid && <option value="" disabled>Scegli un prezzario…</option>}
           {prezzari.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
         </select>
         <input className="campo pz-cerca" type="search" placeholder="Cerca codice o descrizione (es. intonaco civile, massetto)" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.stopPropagation()} />
@@ -102,7 +105,8 @@ function PannelloPrezzarioPieno({ prezzari, sorgente, voceAttiva, catScelta, lis
       <div className="pz-corpo">
         <div className="pz-lista" ref={lista}>
           {errore && <p className="aiuto err">Non riesco a caricare il prezzario: {errore}</p>}
-          {!p && !errore && <p className="aiuto pz-attesa"><span className="spin" aria-hidden="true" /> Carico il prezzario…</p>}
+          {!pid && <p className="aiuto pz-attesa">Scegli un prezzario dall'elenco qui sopra: lo carico solo quando lo scegli.</p>}
+          {pid && !p && !errore && <p className="aiuto pz-attesa"><span className="spin" aria-hidden="true" /> Carico il prezzario…</p>}
           {p && risultati && (
             <>
               <p className="aiuto pz-conta">{risultati.length >= 150 ? "Primi 150 risultati: aggiungi parole per restringere" : risultati.length + " risultati"}</p>

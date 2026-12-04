@@ -5,6 +5,7 @@
 // l'interfaccia chiede solo le operazioni consentite (elenco, apertura, salvataggio dei computi, disegni).
 const { app, shell, safeStorage, net } = require("electron");
 const path = require("node:path");
+const fs = require("node:fs");
 const fsp = require("node:fs/promises");
 const http = require("node:http");
 const crypto = require("node:crypto");
@@ -103,12 +104,54 @@ async function caricaDisegno(modello) {
   return (await richiesta("POST", "/api/desktop/disegni", undefined, gz)).id;
 }
 
-// prezzario regionale dell'abbonamento: link temporaneo, poi il file compresso letto qui
+// Prezzari regionali dell'abbonamento, con una copia sul computer (userData/regionali): si scaricano la prima
+// volta e di nuovo solo quando online ne esce una versione nuova; senza internet si usano le copie salvate.
+// Con la rete il permesso (abbonamento attivo) si chiede sempre al server; con «Esci» le copie si cancellano.
+const DIR_REG = () => path.join(app.getPath("userData"), "regionali");
+const fileReg = (id) => path.join(DIR_REG(), String(id).replace(/[^a-z0-9._-]+/gi, "_") + ".json.gz");
+const versioneDi = (x) => String(x?.versione || x?.voci || "");
+const senzaRete = (e) => e?.codice == null; // errori di rete: senza codice HTTP
+let elencoNoto = [];
+
+async function elencoRegionali() {
+  try {
+    const l = await richiesta("GET", "/api/regionali");
+    elencoNoto = Array.isArray(l) ? l : [];
+    await fsp.mkdir(DIR_REG(), { recursive: true });
+    await fsp.writeFile(path.join(DIR_REG(), "elenco.json"), JSON.stringify(elencoNoto));
+    return elencoNoto;
+  } catch (e) {
+    if (!senzaRete(e)) throw e;
+    // senza internet: solo quelli già scaricati su questo computer
+    try { elencoNoto = JSON.parse(await fsp.readFile(path.join(DIR_REG(), "elenco.json"), "utf8")); } catch { elencoNoto = []; }
+    return elencoNoto.filter((x) => fs.existsSync(fileReg(x.id))).map((x) => ({ ...x, senza_rete: true }));
+  }
+}
+
 async function regionale(id) {
-  const { url } = await richiesta("GET", "/api/regionali/" + encodeURIComponent(id));
+  const f = fileReg(id);
+  const ver = versioneDi(elencoNoto.find((x) => x.id === id));
+  const copia = async () => leggiJson(await fsp.readFile(f));
+  let url;
+  try { ({ url } = await richiesta("GET", "/api/regionali/" + encodeURIComponent(id))); }
+  catch (e) { if (senzaRete(e) && fs.existsSync(f)) return copia(); throw e; }
+  if (ver && fs.existsSync(f) && (await fsp.readFile(f + ".versione", "utf8").catch(() => "")) === ver) {
+    try { return await copia(); } catch {}
+  }
   const r = await net.fetch(url);
   if (!r.ok) throw new Error("file del prezzario non raggiungibile");
-  return leggiJson(Buffer.from(await r.arrayBuffer()));
+  const buf = Buffer.from(await r.arrayBuffer());
+  const dati = leggiJson(buf);
+  try {
+    await fsp.mkdir(DIR_REG(), { recursive: true });
+    await fsp.writeFile(f, buf[0] === 0x1f && buf[1] === 0x8b ? buf : zlib.gzipSync(buf));
+    await fsp.writeFile(f + ".versione", ver);
+  } catch {}
+  return dati;
+}
+async function esci() {
+  await scriviToken(null);
+  await fsp.rm(DIR_REG(), { recursive: true, force: true }).catch(() => {});
 }
 
 async function statoAccount() {
@@ -116,4 +159,4 @@ async function statoAccount() {
   return { collegato: !!t, inCorso: !!attesa };
 }
 
-module.exports = { accedi, regionale, esci: () => scriviToken(null), richiesta, disegno, caricaDisegno, statoAccount };
+module.exports = { accedi, regionale, elencoRegionali, esci, richiesta, disegno, caricaDisegno, statoAccount };
