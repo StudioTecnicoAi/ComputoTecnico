@@ -10,7 +10,7 @@ const os = require("node:os");
 const VERSIONI = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const dati = process.env.CT_DATI || path.join(process.platform === "win32" ? process.env.APPDATA : process.platform === "darwin" ? path.join(os.homedir(), "Library", "Application Support") : path.join(os.homedir(), ".config"), "ComputoTecnico");
 const log = (...a) => process.stderr.write("[computotecnico] " + a.join(" ") + "\n");
-const ISTRUZIONI = "Strumenti per lavorare sul computo metrico aperto in ComputoTecnico, sul computer dell'utente. Chiama prima leggi_computo: contiene lo stato del computo e le regole. Le modifiche appaiono subito nell'app e l'utente può annullarle (Ctrl+Z); salva l'utente.";
+const ISTRUZIONI = "ComputoTecnico DESKTOP: il programma installato sul computer dell'utente, che lavora sul computo aperto a schermo e sui file sul disco. Da non confondere con il connettore della versione online di ComputoTecnico (app.studiotecnico.ai), che lavora sui computi salvati nell'account: se l'utente parla del programma sul computer, del desktop, di file o cartelle sul disco o di un DWG sul computer, usa questi strumenti. Chiama prima leggi_computo: contiene lo stato del computo e le regole. Se nel programma non c'è un computo aperto usa elenca_computi e apri_computo, oppure crea_computo. Le modifiche appaiono subito nel programma e l'utente può annullarle (Ctrl+Z); il salvataggio lo fa l'utente.";
 
 function app(corpo) {
   let conn;
@@ -42,14 +42,14 @@ async function gestisci(m) {
   try {
     if (method === "initialize") {
       const v = VERSIONI.includes(params?.protocolVersion) ? params.protocolVersion : VERSIONI[1];
-      return risposta(id, { protocolVersion: v, capabilities: { tools: { listChanged: false } }, serverInfo: { name: "computotecnico", title: "ComputoTecnico", version: "0.1.0" }, instructions: ISTRUZIONI });
+      return risposta(id, { protocolVersion: v, capabilities: { tools: { listChanged: false } }, serverInfo: { name: "computotecnico-desktop", title: "ComputoTecnico desktop", version: "0.1.3" }, instructions: ISTRUZIONI });
     }
     if (method === "ping") return risposta(id, {});
     if (method === "tools/list") {
       let lista;
       try { lista = (await app({ metodo: "strumenti" })).strumenti; } catch { lista = null; }
       if (!lista?.length) lista = strumentiSalvati();
-      if (!lista.length) lista = [{ name: "leggi_computo", description: "Legge il computo aperto in ComputoTecnico (l'app va avviata almeno una volta).", inputSchema: { type: "object", properties: {} } }];
+      if (!lista.length) lista = [{ name: "leggi_computo", description: "[ComputoTecnico desktop] Legge il computo aperto nel programma sul computer (il programma va avviato almeno una volta).", inputSchema: { type: "object", properties: {} } }];
       return risposta(id, { tools: lista });
     }
     if (method === "tools/call") {

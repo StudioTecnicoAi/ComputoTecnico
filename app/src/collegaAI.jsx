@@ -10,7 +10,7 @@ export function CollegaAI({ chiudi, toast }) {
     return window.ctDesktop.mcp.onAttivita(() => aggiorna());
   }, []);
   if (!info) return null;
-  const json = JSON.stringify({ mcpServers: { computotecnico: info.server } }, null, 2);
+  const json = JSON.stringify({ mcpServers: { "computotecnico-desktop": info.server } }, null, 2);
   const copia = async (t) => { try { await navigator.clipboard.writeText(t); toast("Copiato negli appunti"); } catch { toast("Non riesco a copiare: seleziona il testo e copialo a mano"); } };
   const configura = async () => {
     try { const r = await window.ctDesktop.mcp.configuraClaude(); setFatto(r.file); aggiorna(); }

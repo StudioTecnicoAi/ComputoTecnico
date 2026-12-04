@@ -194,8 +194,8 @@ chiedi quello che ti serve a parole e l'AI sceglie lo strumento giusto.
 
 | Cosa | Strumenti | Esempio di richiesta |
 |---|---|---|
-| **Leggere il computo** | `leggi_computo`, `leggi_voce` (online anche `elenca_computi`) | «Quali voci non hanno prezzo?» · «Riassumi il computo per categoria» |
-| **Creare un computo** (online) | `crea_computo` | «Crea un computo per la ristrutturazione Rossi, committente Mario Rossi» |
+| **Aprire o creare un computo** | `elenca_computi`, `crea_computo`, `apri_computo` (desktop) | «Apri il computo Rossi» · «Crea un computo nuovo per la villetta Bianchi» |
+| **Leggere il computo** | `leggi_computo`, `leggi_voce` | «Quali voci non hanno prezzo?» · «Riassumi il computo per categoria» |
 | **Scrivere e correggere le voci** | `aggiungi_voce`, `modifica_voce`, `elimina_voce` | «Sposta le voci di intonaco nella categoria INTONACI» |
 | **Righe di misura** | `aggiungi_misure`, `modifica_misura`, `elimina_misura` | «Aggiungi le misure: 2 pareti 4,20 × 2,70 e una 3,10 × 2,70» |
 | **Prezzari** | `cerca_prezzario`, `leggi_voce_prezzario`, `aggiungi_da_prezzario` | «Cerca nel prezzario del Veneto il massetto di 6 cm e inseriscilo» |
@@ -222,8 +222,17 @@ Se reinstalli ComputoTecnico in un'altra cartella, ripeti la configurazione.
 **L'AI dice che ComputoTecnico non è aperto.** Avvia ComputoTecnico e apri un computo, poi ripeti la
 richiesta.
 
+**Claude lavora sulla versione online invece che sul programma.** Se usi anche ComputoTecnico online, in
+Claude ci sono due connettori: «ComputoTecnico» (online, i computi dell'account) e «computotecnico-desktop»
+(il programma su questo computer). Nella richiesta di' esplicitamente «nel programma sul computer» (o
+«desktop»), oppure spegni il connettore online per quella chat (pulsante **+** › Connettori). Con le
+versioni fino alla 0.1.2 premi una volta **Collega AI › Configura di nuovo** e riavvia Claude.
+
+**Nel programma non c'è un computo aperto.** Non serve aprirlo prima: Claude può elencare i tuoi computi,
+aprirne uno («apri il computo Rossi») o crearne uno nuovo; alla fine lo salvi tu.
+
 **Claude non vede gli strumenti di ComputoTecnico.** Controlla di aver chiuso del tutto Claude Desktop
-dopo la configurazione. In Claude: Impostazioni › Sviluppatore deve comparire «computotecnico».
+dopo la configurazione. In Claude: Impostazioni › Sviluppatore deve comparire «computotecnico-desktop».
 
 **Un DWG non si apre.** Prova a salvarlo da CAD in una versione precedente (es. AutoCAD 2013) o in
 DXF.

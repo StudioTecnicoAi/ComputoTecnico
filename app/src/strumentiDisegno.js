@@ -51,7 +51,9 @@ function etichette(m, ents) {
 export function strumentiDisegno({ getC, setC, getModelli, avviso, online = false, apri = null }) {
   const APRI = online
     ? "chiedi all'utente di aprire il DWG o DXF nel pannello Disegno di ComputoTecnico online (app.studiotecnico.ai): viene salvato nell'account e poi lo puoi leggere"
-    : "chiedi all'utente di aprire il DWG o DXF nel pannello Disegno di ComputoTecnico";
+    : apri
+      ? "aprilo con apri_disegno indicando il percorso del file .dwg/.dxf sul computer (se non lo conosci chiedilo all'utente, o elenca una cartella), oppure chiedi all'utente di aprirlo nel pannello Disegno"
+      : "chiedi all'utente di aprire il DWG o DXF nel pannello Disegno di ComputoTecnico";
   const disegno = (id) => {
     const c = getC();
     if (!c) throw new Error("in ComputoTecnico non c'è nessun computo aperto");

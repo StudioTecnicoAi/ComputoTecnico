@@ -956,10 +956,10 @@ function App() {
       if (FILE) registraFile(handleRef.current, v);
     } catch { toast("Il file non è un computo JSON valido (manca l'elenco «voci»)."); }
   };
-  const nuovoComputo = () => {
+  const nuovoComputo = (iniziale = VUOTO()) => {
     ultimo.current = "";
     if (FILE) { setBozza(null); handleRef.current = null; setFileNome(null); setModelli({}); setAttiva(null); setAperte(new Set()); }
-    setLocale({ id: "locale", nome: "Nuovo computo", json: JSON.stringify(VUOTO()), aggiornato: new Date().toISOString() });
+    setLocale({ id: "locale", nome: iniziale.intestazione?.oggetto || "Nuovo computo", json: JSON.stringify(iniziale), aggiornato: new Date().toISOString() });
     setTab("dati"); // si comincia dalle informazioni iniziali
   };
 
@@ -1157,6 +1157,33 @@ function App() {
     return id;
   };
 
+  // computi sul disco per l'AI collegata (solo desktop): elenco, apertura e creazione, anche dalla pagina iniziale
+  const computiAiRef = useRef(null);
+  computiAiRef.current = {
+    elenco: async () => {
+      const l = await window.ctDesktop.computi.elenco();
+      return l.map((x) => ({ percorso: x.percorso, oggetto: x.oggetto || x.nome, committente: x.committente || undefined, codice_pratica: x.codice_pratica || undefined, totale: x.totale, ultima_apertura: x.modificato || x.aperto, ...(x.esiste ? {} : { file_mancante: true }), ...(handleRef.current === x.percorso && !home ? { aperto_ora: true } : {}) }));
+    },
+    apri: async (percorso) => {
+      if (!home && sporco) throw new Error("il computo aperto ha modifiche non salvate: chiedi all'utente di salvarlo (o di chiuderlo) prima di aprirne un altro");
+      const l = await window.ctDesktop.computi.elenco();
+      const v = l.find((x) => x.percorso === percorso);
+      if (!v) throw new Error("questo file non è nell'elenco dei computi del programma: usa elenca_computi, oppure chiedi all'utente di aprirlo con «Apri un file…»");
+      if (!v.esiste) throw new Error("il file non si trova più in " + percorso);
+      const r = await window.ctDesktop.computi.leggi(percorso);
+      await apriComputo(new File([r.dati], r.nome), percorso);
+      setTab("computo"); setHome(false);
+      return { aperto: v.oggetto || v.nome, percorso };
+    },
+    crea: ({ oggetto, committente, comune }) => {
+      if (!home && sporco) throw new Error("il computo aperto ha modifiche non salvate: chiedi all'utente di salvarlo (o di chiuderlo) prima di crearne uno nuovo");
+      const x = VUOTO();
+      x.intestazione = { ...x.intestazione, oggetto: String(oggetto || "Nuovo computo").slice(0, 300), ...(committente ? { committente: String(committente).slice(0, 200) } : {}), ...(comune ? { comune: String(comune).slice(0, 200) } : {}) };
+      nuovoComputo(x); setTab("computo"); setHome(false);
+      return { creato: x.intestazione.oggetto, nota: "il computo è aperto nel programma ma non ancora salvato su file: alla fine ricorda all'utente di salvarlo (Salva con nome)" };
+    },
+  };
+
   // apertura di un DWG/DXF dal disco su richiesta dell'AI collegata (solo desktop)
   const apriDaPercorsoRef = useRef(null);
   apriDaPercorsoRef.current = async (percorso, sostituisci) => {
@@ -1279,7 +1306,7 @@ function App() {
       : "Nessuna AI collegata: apri la pagina per collegarla")
     : undefined;
   const cRef = useRef(null);
-  cRef.current = c;
+  cRef.current = home ? null : c; // sulla pagina iniziale per l'AI non c'è un computo aperto
   const getC = useCallback(() => cRef.current, []);
   const setC = useCallback((y) => { cRef.current = y; applica(() => y); }, []);
   // app desktop: le AI collegate via MCP usano gli stessi strumenti dell'assistente, sul computo aperto
@@ -1288,11 +1315,18 @@ function App() {
   useEffect(() => {
     if (!DESKTOP) return;
     const avviso = (t) => toast("AI collegata: " + t);
+    const computi = [
+      { name: "elenca_computi", description: "Elenca i computi che l'utente ha aperto o salvato con il programma (percorso del file, oggetto, committente, totale), indicando quello aperto ora.", inputSchema: { type: "object", properties: {} }, execute: async () => JSON.stringify(await computiAiRef.current.elenco()) },
+      { name: "apri_computo", description: "Apre nel programma un computo dell'elenco (percorso da elenca_computi). Serve quando nel programma non c'è un computo aperto o l'utente vuole lavorare su un altro.", inputSchema: { type: "object", properties: { percorso: { type: "string" } }, required: ["percorso"] }, execute: async ({ percorso }) => JSON.stringify(await computiAiRef.current.apri(String(percorso))) },
+      { name: "crea_computo", description: "Crea e apre nel programma un computo nuovo, vuoto, con le categorie predefinite. Poi l'utente lo salva su file.", inputSchema: { type: "object", properties: { oggetto: { type: "string" }, committente: { type: "string" }, comune: { type: "string" } }, required: ["oggetto"] }, execute: async (a) => JSON.stringify(computiAiRef.current.crea(a)) },
+    ];
     const tools = [
+      ...computi,
       ...strumentiMcp({ getC, setC, avviso, sorgente: sorgentePrezzari, prezzari, voceAttiva: () => voceRef.current }),
       ...strumentiDisegno({ getC, setC, avviso, getModelli: () => modelliRef.current, apri: (p, sost) => apriDaPercorsoRef.current(p, sost) }),
     ];
-    window.ctDesktop.mcp.registra(tools.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })));
+    // la descrizione dice che è il programma sul computer, per distinguerlo dal connettore della versione online
+    window.ctDesktop.mcp.registra(tools.map(({ name, description, inputSchema }) => ({ name, description: "[ComputoTecnico desktop, programma aperto su questo computer] " + description, inputSchema })));
     return window.ctDesktop.mcp.onChiamata(async ({ nome, args }) => {
       const t = tools.find((x) => x.name === nome);
       if (!t) throw new Error("strumento sconosciuto: " + nome);
@@ -1513,7 +1547,7 @@ function App() {
             <div className="vuoto-main">
               <h1>Computi con misure da disegno</h1>
               {stato === "attesa" ? <p>Carico i computi…</p> : stato === "anonimo" ? <p>Accedi a claude.ai per avere il tuo archivio personale dei computi. Intanto puoi aprire un file JSON o Excel, o crearne uno nuovo, ed esportarlo.</p> : stato === "nodb" ? <p>L'archivio dei computi non è disponibile in questa vista: puoi comunque aprire un file JSON o Excel, oppure crearne uno nuovo.</p> : <p>Il tuo archivio è vuoto. I computi che salvi qui sono visibili solo a te. Crea un computo nuovo o apri un file JSON / Excel.</p>}
-              <button className="btn pieno" onClick={nuovoComputo}>Nuovo computo</button>
+              <button className="btn pieno" onClick={() => nuovoComputo()}>Nuovo computo</button>
             </div>
           ) : (
             <div className={"area-computo" + (tab === "computo" ? " con-indice" : "")}>

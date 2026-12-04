@@ -69,6 +69,7 @@ app.whenReady().then(async () => {
   Menu.setApplicationMenu(menu());
   await fsp.mkdir(DIR_PREZZARI(), { recursive: true });
   await avviaServerMcp();
+  migraConfigClaude();
   creaFinestra();
   // controllo degli aggiornamenti qualche secondo dopo l'avvio, al massimo una volta al giorno
   setTimeout(() => controllaAggiornamenti(false), 8000);
@@ -263,9 +264,26 @@ function configClaude() {
 ipcMain.handle("mcp-info", () => {
   const cfg = configClaude();
   let configurato = false;
-  try { configurato = !!JSON.parse(fs.readFileSync(cfg, "utf8")).mcpServers?.computotecnico; } catch {}
+  try { configurato = !!JSON.parse(fs.readFileSync(cfg, "utf8")).mcpServers?.[CHIAVE_MCP]; } catch {}
   return { server: comandoMcp(), configClaude: cfg, claudeInstallato: fs.existsSync(path.dirname(cfg)), configurato, ultimaChiamata, piattaforma: process.platform, versione: app.getVersion() };
 });
+// nome con cui ComputoTecnico compare tra i connettori di Claude Desktop: «desktop» lo distingue dal
+// connettore della versione online (app.studiotecnico.ai), che si chiama anch'esso ComputoTecnico
+const CHIAVE_MCP = "computotecnico-desktop";
+// le versioni fino alla 0.1.2 usavano la chiave «computotecnico»: la rinomina se la trova (all'avvio)
+async function migraConfigClaude() {
+  const cfg = configClaude();
+  try {
+    const t = await fsp.readFile(cfg, "utf8");
+    const dati = JSON.parse(t);
+    const vecchio = dati.mcpServers?.computotecnico;
+    if (!vecchio || dati.mcpServers[CHIAVE_MCP]) return;
+    await fsp.writeFile(cfg + ".prima-di-computotecnico.bak", t);
+    const { computotecnico: _, ...altri } = dati.mcpServers;
+    dati.mcpServers = { ...altri, [CHIAVE_MCP]: comandoMcp() };
+    await fsp.writeFile(cfg, JSON.stringify(dati, null, 2));
+  } catch {}
+}
 ipcMain.handle("mcp-configura-claude", async () => {
   const cfg = configClaude();
   await fsp.mkdir(path.dirname(cfg), { recursive: true });
@@ -275,7 +293,8 @@ ipcMain.handle("mcp-configura-claude", async () => {
     dati = JSON.parse(t);
     await fsp.writeFile(cfg + ".prima-di-computotecnico.bak", t);
   } catch (e) { if (e.code !== "ENOENT") throw new Error("il file di configurazione di Claude non è leggibile: " + e.message); }
-  dati.mcpServers = { ...(dati.mcpServers ?? {}), computotecnico: comandoMcp() };
+  const { computotecnico: _, ...altri } = dati.mcpServers ?? {};
+  dati.mcpServers = { ...altri, [CHIAVE_MCP]: comandoMcp() };
   await fsp.writeFile(cfg, JSON.stringify(dati, null, 2));
   return { ok: true, file: cfg };
 });

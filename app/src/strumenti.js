@@ -247,7 +247,7 @@ export function strumenti(getC, setC, avviso, sorgente, prezzari) {
 // Stessi strumenti dell'assistente interno, più la lettura del computo aperto e delle istruzioni.
 export function strumentiMcp({ getC, setC, avviso, sorgente, prezzari, voceAttiva }) {
   const senza = (fn) => (inp) => {
-    if (!getC()) throw new Error("in ComputoTecnico non c'è nessun computo aperto: chiedi all'utente di aprirne o crearne uno");
+    if (!getC()) throw new Error("nel programma ComputoTecnico non c'è nessun computo aperto: usa elenca_computi e apri_computo per aprirne uno, oppure crea_computo");
     return fn(inp);
   };
   const base = strumenti(getC, setC, avviso, sorgente, prezzari).map((t) => ({ ...t, execute: senza(t.execute) }));
