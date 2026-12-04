@@ -49,6 +49,10 @@ async function richiesta(metodo, percorso, corpo, grezzo) {
   return dati;
 }
 
+// file compresso (gzip) dei computi e dei prezzari: a volte il server lo serve già decompresso
+// (Content-Encoding), e la rete di Electron lo apre da sola; si decomprime solo se serve
+const leggiJson = (buf) => JSON.parse((buf[0] === 0x1f && buf[1] === 0x8b ? zlib.gunzipSync(buf) : buf).toString("utf8"));
+
 let attesa = null;
 function accedi() {
   if (attesa) { shell.openExternal(attesa.url); return attesa.promessa; }
@@ -91,8 +95,7 @@ async function disegno(id) {
   const { url } = await richiesta("GET", "/api/desktop/disegni/" + encodeURIComponent(id));
   const r = await net.fetch(url);
   if (!r.ok) throw new Error("disegno non raggiungibile");
-  const buf = Buffer.from(await r.arrayBuffer());
-  return JSON.parse(zlib.gunzipSync(buf).toString("utf8"));
+  return leggiJson(Buffer.from(await r.arrayBuffer()));
 }
 // carica un disegno (modello già convertito) nell'account; restituisce l'id del record Disegno
 async function caricaDisegno(modello) {
@@ -105,7 +108,7 @@ async function regionale(id) {
   const { url } = await richiesta("GET", "/api/regionali/" + encodeURIComponent(id));
   const r = await net.fetch(url);
   if (!r.ok) throw new Error("file del prezzario non raggiungibile");
-  return JSON.parse(zlib.gunzipSync(Buffer.from(await r.arrayBuffer())).toString("utf8"));
+  return leggiJson(Buffer.from(await r.arrayBuffer()));
 }
 
 async function statoAccount() {
