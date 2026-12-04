@@ -42,8 +42,9 @@ await build({
   entryPoints: ["app/src/server/mcpOnline.js"], bundle: true, format: "esm", platform: "neutral", minify: false,
   outfile: "dist-server/mcpOnline.js", logLevel: "warning",
 });
-const wasm = "node_modules/@mlightcad/libredwg-web/wasm/libredwg-web.wasm";
-copyFileSync(wasm, OUT + "/dwg/libredwg-web.wasm");
+// lettore DWG: acadrust (app/vendor/ctdwg, generato da scripts/build-dwg.sh) e libredwg di riserva
+copyFileSync("app/vendor/ctdwg/ctdwg_bg.wasm", OUT + "/dwg/ctdwg_bg.wasm");
+copyFileSync("node_modules/@mlightcad/libredwg-web/wasm/libredwg-web.wasm", OUT + "/dwg/libredwg-web.wasm");
 
 const css = readFileSync("app/src/stile.css", "utf8");
 const js = readFileSync(OUT + "/app.js", "utf8").replaceAll("</script", "<\\/script");

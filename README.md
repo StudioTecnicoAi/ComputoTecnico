@@ -44,7 +44,9 @@ npm run pacchetto      # installatore per il sistema in uso, in release/
 ComputoTecnico è software libero, distribuito con licenza
 **GNU General Public License v3.0 o successive** (vedi [LICENSE](LICENSE)).
 
-La lettura dei file DWG usa [libredwg-web](https://github.com/mlightcad/libredwg-web), basato su
+La lettura dei file DWG e DXF usa [acadrust](https://crates.io/crates/acadrust) (licenza MPL-2.0),
+compilato in WebAssembly insieme al codice in `dwg/`. Come lettore di riserva, se acadrust non apre un
+file, resta [libredwg-web](https://github.com/mlightcad/libredwg-web), basato su
 [GNU LibreDWG](https://www.gnu.org/software/libredwg/), anch'esso con licenza GPL-3.0.
 
 I prezzari commerciali (per esempio DEI) sono protetti da diritti d'autore: non vanno inseriti nel
@@ -55,7 +57,8 @@ repository né distribuiti con il programma.
 | Componente | Uso | Licenza |
 |---|---|---|
 | React | interfaccia | MIT |
-| @mlightcad/libredwg-web | lettura DWG | GPL-3.0 |
+| acadrust (in `app/vendor/ctdwg`, sorgente in `dwg/`) | lettura DWG e DXF | MPL-2.0 |
+| @mlightcad/libredwg-web | lettura DWG (riserva) | GPL-3.0 |
 | ExcelJS | export e lettura Excel | MIT |
 | jsPDF, jspdf-autotable | export PDF | MIT |
 | pdf.js (pdfjs-dist) | anteprima di stampa | Apache-2.0 |

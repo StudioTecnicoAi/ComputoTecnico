@@ -24,7 +24,7 @@ e la stessa interfaccia riutilizzabile per una versione online in abbonamento.
 | Build | esbuild con uno script (`scripts/build.mjs`), niente Vite/webpack | veloce, un file di configurazione, più uscite |
 | Programma desktop | Electron 45 | stesso codice web, accesso a file e processi locali |
 | Installatori | electron-builder 26 (NSIS per Windows, DMG per Mac, AppImage per Linux) | un solo comando per i tre sistemi |
-| Disegni DWG | `@mlightcad/libredwg-web` (WebAssembly) in un Web Worker | legge i DWG nel browser, senza server né AutoCAD |
+| Disegni DWG/DXF | acadrust (Rust → WebAssembly, `dwg/`) in un Web Worker; `@mlightcad/libredwg-web` di riserva | legge i disegni nel browser, senza server né AutoCAD |
 | Esportazioni | jsPDF + jspdf-autotable, ExcelJS, pdf.js (anteprima), sql.js (prezzari SQLite) | tutto lato client |
 | Caratteri | file TTF/WOFF2 inclusi nel pacchetto | niente Google Fonts: funziona offline, nessuna chiamata esterna |
 | Rilascio | GitHub Actions su Windows, Mac e Linux | installatori costruiti e pubblicati in automatico |
@@ -43,7 +43,8 @@ app/src/          interfaccia e logica (stesso codice per desktop e online)
   elencoComputi.jsx pagina iniziale «I miei computi»
   importa.js        importatori: Excel/CSV, XML DEI, SQLite, JSON
   esporta/          PDF ed Excel (caricati solo quando servono)
-  dwgworker.js      lettura DWG/DXF in un Web Worker
+  dwgworker.js      lettura DWG/DXF in un Web Worker (acadrust; libredwg + converti.js di riserva)
+  converti.js       modello del disegno dal database di libredwg (solo lettore di riserva)
   locale.js         salvataggio nel browser / file (versione senza server)
   online.js         adattatore per la versione online (dati su Base44)
   server/mcpOnline.js  gli strumenti MCP impacchettati per il server della versione online
@@ -100,7 +101,7 @@ così funzionano fetch, Web Worker e WebAssembly come su un sito.
 
 `scripts/build.mjs` produce, con esbuild:
 - `dist/app.js` + `index.html`: l'interfaccia (un solo file IIFE);
-- `dist/dwg/worker.js` + il file `.wasm`: il lettore DWG;
+- `dist/dwg/worker.js` + `ctdwg_bg.wasm` (acadrust) e `libredwg-web.wasm` (riserva): il lettore DWG;
 - `dist/lib/esporta.js`: le librerie pesanti (PDF, Excel, pdf.js, sql.js), caricate solo quando si esporta;
 - `dist/font/`: i caratteri;
 - `dist-server/mcpOnline.js`: gli strumenti MCP per il server della versione online.
@@ -163,3 +164,24 @@ Comandi: `npm run desktop` (prova), `npm run pacchetto:win|mac|linux` (installat
    grandi) in un Web Worker.
 6. Includi i caratteri nel pacchetto e non chiamare servizi esterni: il programma deve funzionare offline.
 7. Pubblica con il workflow: alzi la versione, fai il push, gli installatori arrivano sulla pagina Release.
+
+## Lettore DWG/DXF (acadrust)
+
+Il lettore principale è in `dwg/`: un modulo Rust che usa [acadrust](https://crates.io/crates/acadrust)
+(MPL-2.0) per aprire DWG e DXF e produce **direttamente** il modello compatto del visualizzatore
+(lo stesso formato di `converti.js`: layer, entità con percorsi già trasformati, testi, lunghezze, aree,
+blocchi esplosi, quote con la misura, multileader). Gli identificativi `h` degli elementi sono gli
+handle del DWG in esadecimale, come con libredwg: le misure collegate restano valide.
+
+- Il WebAssembly già compilato è in `app/vendor/ctdwg/` (nel repository, così la build dell'app e
+  quella online non richiedono Rust). Per rigenerarlo dopo una modifica a `dwg/`:
+  `scripts/build-dwg.sh` (serve Rust con il target `wasm32-unknown-unknown` e `wasm-bindgen-cli 0.2.130`).
+- Il worker segnala l'avanzamento della lettura (percentuale nella barra di stato).
+- Se acadrust non apre un file, il worker restituisce i dati e chiede di essere ricreato; l'app riprova
+  con libredwg in un worker nuovo (così la memoria usata da acadrust viene liberata).
+- Prove di sviluppo: `cargo run --release --example ispeziona -- file.dwg HANDLE` stampa un'entità;
+  `--example adxf -- file.dwg uscita.dxf` riscrive un DWG in DXF.
+
+Differenze rispetto al lettore libredwg: gli archi in senso orario dei contorni dei retini sono letti
+correttamente (prima alcuni contorni «saltavano» e gonfiavano l'area), le ellissi con estrusione
+negativa restano al loro posto, e si leggono multileader e serie di blocchi (MINSERT).

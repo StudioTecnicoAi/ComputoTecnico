@@ -771,9 +771,11 @@ function useWorker(url, opzioni) {
         const w = typeof url === "function" ? await url() : new Worker(url, opzioni);
         w.onmessage = (e) => {
           const d = e.data;
-          if (d.stato) { setStato(etichette?.[d.stato] ?? "Lavoro…"); return; }
+          if (d.stato) { setStato((etichette?.[d.stato] ?? "Lavoro…") + (d.pct != null ? " " + d.pct + "%" : "")); return; }
           attese.current.get(d.id)?.(d);
           attese.current.delete(d.id);
+          // il worker chiede di essere ricreato (es. lettore DWG da ripetere con quello di riserva)
+          if (d.riavvia) { w.terminate(); if (ref.current === w) ref.current = null; }
         };
         w.onerror = (e) => {
           attese.current.forEach((f) => f({ ok: false, errore: "il lettore non si è avviato in questo browser" + (e?.message ? " (" + e.message + ")" : "") }));
@@ -1228,7 +1230,7 @@ function App() {
 
   // ---- disegni
   const [dwg, dwgStato] = useWorker(LOCALE ? LOC.creaWorkerDwg : "dwg/worker.js", { type: "module" });
-  const DWL = { avvio: "Avvio il lettore DWG (circa 8 MB, solo la prima volta)…", leggo: "Leggo il disegno…" };
+  const DWL = { avvio: "Avvio il lettore DWG…", leggo: "Leggo il disegno…", preparo: "Preparo il disegno…" };
   const getAssets = async () => {
     if (FILE) return null;
     if (assetsRef.current !== undefined) return assetsRef.current;
@@ -1311,7 +1313,9 @@ function App() {
     if (!c) return null;
     if (file.size > 150 * 1024 * 1024) { toast("Il file supera 150 MB."); return null; }
     const buf = await file.arrayBuffer();
-    const r = await dwg({ nome: file.name, dati: buf }, [buf], DWL);
+    let r = await dwg({ nome: file.name, dati: buf }, [buf], DWL);
+    // il lettore principale (acadrust) non ha aperto il file: riprova con quello di riserva (libredwg)
+    if (r.riprova) r = await dwg({ nome: file.name, dati: r.dati, lettore: "libredwg" }, [r.dati], { ...DWL, avvio: "Provo con il lettore di riserva…" });
     if (!r.ok) { toast("Non riesco a leggere " + file.name + ": " + r.errore); return null; }
     const m = r.modello;
     const ids = (c.disegni ?? []).map((d) => +String(d.id).replace(/\D/g, "") || 0);

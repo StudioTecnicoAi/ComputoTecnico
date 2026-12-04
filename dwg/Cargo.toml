@@ -1,0 +1,22 @@
+[package]
+name = "ctdwg"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "Lettore DWG/DXF di ComputoTecnico (WebAssembly), basato su acadrust"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# acadrust è distribuito con licenza MPL-2.0 (vedi dwg/LICENZE.md)
+acadrust = { version = "=0.6.9", default-features = false }
+wasm-bindgen = "=0.2.130"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+debug = false

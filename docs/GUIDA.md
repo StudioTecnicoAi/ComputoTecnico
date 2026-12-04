@@ -300,8 +300,8 @@ ComputoTecnico e premi **Collega AI › Configura di nuovo**. In alternativa, a 
 configurazione**); poi chiudi del tutto Claude e
 riaprilo.
 
-**Un DWG non si apre.** Prova a salvarlo da CAD in una versione precedente (es. AutoCAD 2013) o in
-DXF.
+**Un DWG non si apre.** Il programma prova da solo con un secondo lettore («Provo con il lettore di
+riserva…»). Se non basta, salvalo da CAD in una versione precedente (es. AutoCAD 2013) o in DXF.
 
 **Dove sono i miei dati?** I computi sono i file `.computo.json` che salvi tu. Prezzari e impostazioni
 sono nella cartella dati (menu **Aiuto › Apri la cartella dei dati**).
