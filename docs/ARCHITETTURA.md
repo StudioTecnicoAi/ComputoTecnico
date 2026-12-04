@@ -54,7 +54,9 @@ desktop/
   mcp.cjs           server MCP che lanciano Claude Desktop & co.
   aggiornamenti.cjs controllo e installazione degli aggiornamenti dalle release di GitHub
   account.cjs       collegamento facoltativo all'account di app.studiotecnico.ai
+cli/computotecnico.mjs  riga di comando: gli strumenti dell'AI sui file .computo.json
 scripts/build.mjs   build di tutte le uscite
+scripts/build-cli.mjs   build della riga di comando in dist-cli/
 build/              icone degli installatori
 .github/workflows/rilascio.yml   build e rilascio automatico
 docs/               guida utente, immagini, file d'esempio
@@ -109,7 +111,8 @@ così funzionano fetch, Web Worker e WebAssembly come su un sito.
 Con le variabili `ONLINE=1 OUT=dist-online` lo stesso build produce la versione online: il flag `__ONLINE__`
 attiva `online.js`, che offre all'interfaccia la stessa interfaccia dati ma salvando su Base44.
 
-Comandi: `npm run desktop` (prova), `npm run pacchetto:win|mac|linux` (installatori), `npm run online`.
+Comandi: `npm run desktop` (prova), `npm run pacchetto:win|mac|linux` (installatori), `npm run online`,
+`npm run cli` (riga di comando: `dist-cli/computotecnico.mjs` + `ctdwg_bg.wasm`).
 
 ## 6. Rilascio
 
@@ -196,3 +199,26 @@ elementi per layer, figure chiuse, blocchi, quote, testi; per i punti la figura 
 vicini), `aggiorna_nota_disegno` (fatta/aperta con esito), e il parametro `nota` di `misura_disegno` e
 `aggiungi_misure_da_disegno` (con `riquadro_nota` la riga misura il riquadro stesso, collegata con i suoi
 vertici). Le funzioni di calcolo sono in `misureDisegno.js`, usate anche dal server online.
+
+## Riga di comando
+
+`cli/computotecnico.mjs` espone da terminale **gli stessi strumenti** che vedono l'assistente e le AI
+collegate via MCP: li costruisce con `strumentiMcp` e `strumentiDisegno`, quindi nomi, parametri
+(JSON Schema) e risposte sono identici e non c'è una seconda implementazione da tenere allineata.
+Un nuovo strumento aggiunto a `strumenti.js` compare da solo anche nella CLI.
+
+- **Computo**: `getC`/`setC` lavorano sul file `.computo.json` passato come argomento. Il file si
+  riscrive (in modo atomico, file temporaneo + rinomina) solo se lo strumento riesce e ha cambiato
+  qualcosa; con `--prova` non si scrive. Il formato è quello di «Salva»: il computo più
+  `_disegni_dati` con i modelli dei disegni aperti, così il programma lo riapre con disegni e righe collegate.
+- **Prezzari**: gli stessi file del programma desktop nella cartella dati (`prezzari/elenco.json` +
+  `<id>.json`, `regionali/elenco.json` + `<id>.json.gz`), oppure una cartella qualsiasi con `--prezzari`.
+  I regionali dell'abbonamento si usano solo se il programma li ha già scaricati; la CLI non si collega all'account.
+- **Disegni**: `apri_disegno` usa lo stesso WebAssembly di acadrust del programma (caricato solo quando
+  serve). Il lettore di riserva LibreDWG non c'è; con `sostituisci` le righe collegate non vengono
+  ricalcolate (si aggiornano riaprendo il disegno nel programma).
+- **Argomenti**: `--param valore` convertiti secondo lo schema (numeri anche con la virgola, liste
+  ripetendo l'opzione o in JSON), oppure `--json '{…}'` / JSON sull'ingresso standard con `--json`.
+  Risultato su stdout, messaggi su stderr; uscita 0 riuscito, 1 errore dello strumento, 2 uso sbagliato.
+- Strumenti che esistono solo nel programma aperto (`elenca_computi`, `apri_computo`, `crea_computo`)
+  sono sostituiti dal file passato e dal comando `nuovo`.

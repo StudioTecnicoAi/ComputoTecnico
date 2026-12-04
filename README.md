@@ -20,6 +20,8 @@ Windows, Mac e Linux · **[Guida](docs/GUIDA.md)**
   caratteri, logo, intestazioni). L'Excel ha formule vive e si riapre senza perdite.
 - **AI collegata via MCP**: Claude Desktop o un'altra app compatibile leggono e modificano il computo
   aperto. Nessuna AI è inclusa e nessun dato esce dal computer se non lo decidi tu.
+- **Riga di comando** (`computotecnico`): gli stessi strumenti dell'AI sui file `.computo.json`,
+  senza aprire il programma, per script e altri agenti (vedi la guida, «Da riga di comando»).
 
 ## Struttura
 
@@ -29,6 +31,7 @@ Windows, Mac e Linux · **[Guida](docs/GUIDA.md)**
 - `app/src/importa.js`: importazione dei prezzari.
 - `desktop/`: app desktop (Electron); `mcp.cjs` è il server MCP che le AI avviano.
 - `scripts/build.mjs`: costruzione dell'interfaccia in `dist/`.
+- `cli/computotecnico.mjs`: la riga di comando; `scripts/build-cli.mjs` la impacchetta in `dist-cli/`.
 - `.github/workflows/rilascio.yml`: installatori per Windows, Mac e Linux (un tag `vX.Y.Z` crea la release).
 
 ## Sviluppo
@@ -37,6 +40,7 @@ Windows, Mac e Linux · **[Guida](docs/GUIDA.md)**
 npm install
 npm run desktop        # costruisce e apre l'app desktop
 npm run pacchetto      # installatore per il sistema in uso, in release/
+npm run cli            # riga di comando in dist-cli/ (poi «npm link» per il comando computotecnico)
 ```
 
 ## Licenza

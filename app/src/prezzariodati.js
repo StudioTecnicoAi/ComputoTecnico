@@ -82,7 +82,7 @@ export function voceDaPrezzario(p, v) {
     descrizione: descrizioneCompleta(p, v),
     um: v.um === "%" ? "" : v.um,
     prezzo: v.um === "%" ? null : v.prezzo,
-    rif_prezzario: { id: p.id, nome: p.ente + " " + p.anno, codice: v.codice },
+    rif_prezzario: { id: p.id, nome: [p.ente, p.anno].filter(Boolean).join(" ") || p.nome || p.id, codice: v.codice },
   };
 }
 

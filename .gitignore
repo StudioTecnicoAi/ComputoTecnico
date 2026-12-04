@@ -7,4 +7,5 @@ prezzari/
 *.computo.json
 release/
 dist-online/
+dist-cli/
 dist-server/

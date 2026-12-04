@@ -294,6 +294,34 @@ app che supporta i server MCP locali.
 
 Se reinstalli ComputoTecnico in un'altra cartella, ripeti la configurazione.
 
+### Da riga di comando (per script e altri agenti)
+
+Il comando `computotecnico` usa **gli stessi strumenti** dell'AI direttamente sui file
+`.computo.json`, senza aprire il programma. Serve per automatizzare lavori ripetitivi o per agenti
+che lavorano nel terminale (Claude Code, Codex, script). Le risposte sono le stesse in JSON.
+
+```bash
+computotecnico elenca                                      # gli strumenti disponibili
+computotecnico schema aggiungi_voce                        # i parametri di uno strumento
+computotecnico nuovo villa.computo.json --oggetto "Villa Bianchi" --comune Trento
+computotecnico leggi_computo villa.computo.json
+computotecnico cerca_prezzario villa.computo.json --testo "massetto sabbia cemento"
+computotecnico aggiungi_da_prezzario villa.computo.json --codice A.01.001 --cat "SOTTOFONDI E MASSETTI"
+computotecnico apri_disegno villa.computo.json --percorso pianta.dwg
+computotecnico aggiungi_misure_da_disegno villa.computo.json --voce v1 --grandezza area --layer PAVIMENTI
+computotecnico leggi_note_disegno villa.computo.json
+```
+
+- I parametri si passano come `--nome valore` oppure tutti insieme con `--json '{…}'`.
+- `--prova` esegue senza salvare: utile per vedere cosa succederebbe.
+- I prezzari sono quelli importati nel programma su questo computer (anche i regionali già
+  scaricati); con `--prezzari <cartella>` se ne usa un'altra. `computotecnico prezzari` li elenca.
+- Il file si riapre nel programma con tutto: voci, disegni, note e misure collegate. Non modificare
+  lo stesso computo nello stesso momento dal programma e dalla riga di comando.
+
+Per ora il comando si installa dal codice sorgente (serve Node.js 18 o successivo):
+`npm install`, `npm run cli`, `npm link`.
+
 ---
 
 ## Problemi frequenti

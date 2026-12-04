@@ -11,7 +11,8 @@
     "pacchetto:win": "npm run build && electron-builder --win --publish never",
     "pacchetto:mac": "npm run build && electron-builder --mac --publish never",
     "pacchetto:linux": "npm run build && electron-builder --linux --publish never",
-    "online": "ONLINE=1 OUT=dist-online node scripts/build.mjs"
+    "online": "ONLINE=1 OUT=dist-online node scripts/build.mjs",
+    "cli": "node scripts/build-cli.mjs"
   },
   "devDependencies": {
     "@base44/sdk": "0.8.63",
@@ -28,6 +29,7 @@
     "sql.js": "1.13.0"
   },
   "main": "desktop/main.cjs",
+  "bin": { "computotecnico": "dist-cli/computotecnico.mjs" },
   "author": {
     "name": "StudioTecnicoAi",
     "url": "https://github.com/StudioTecnicoAi"
