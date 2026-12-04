@@ -117,9 +117,7 @@ export function ElencoComputi({ voci, caricamento, desktop, azioni, nuovo, impor
             <h2 className="home-sez">Nel tuo account</h2>
             {account.stato === "ok" && (
               <span className="home-conto-chi">
-                {account.utente?.email}
                 <button className="link" onClick={account.aggiorna}>Aggiorna</button>
-                <button className="link" onClick={account.esci}>Esci</button>
               </span>
             )}
           </div>

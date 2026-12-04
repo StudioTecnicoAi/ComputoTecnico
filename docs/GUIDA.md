@@ -86,9 +86,11 @@ lavoro non salvato.
 Se usi anche **ComputoTecnico online** (app.studiotecnico.ai, con la prova o l'abbonamento), puoi
 collegare il programma al tuo account. Senza account il programma resta gratuito e completo.
 
-1. In **I miei computi**, nella parte **Nel tuo account**, premi **Accedi all'account**.
+1. Premi **Accedi** in alto a destra (oppure **Accedi all'account** in I miei computi).
 2. Si apre il browser: accedi (se non l'hai già fatto) e premi **Collega il programma**. Poi torna
-   al programma.
+   al programma. L'accesso resta memorizzato: non serve rifarlo a ogni avvio.
+
+In alto a destra compaiono il tuo nome (un clic apre le impostazioni dell'account nel browser) e **Esci**.
 
 Da quel momento I miei computi mostra due gruppi:
 
@@ -99,11 +101,15 @@ Da quel momento I miei computi mostra due gruppi:
   dall'AI collegata online), il programma te lo dice e scegli tu se sovrascrivere. Puoi sempre tenerne
   una copia sul computer con **Salva con nome…** oppure con **Scarica › Salva sul computer (JSON)**.
 
+Con l'account collegato, **Salva** di un computo nuovo lo salva nell'account: lo ritrovi in I miei computi
+e online, e da lì in poi si salva da solo. Per averne un file sul computer usa **Salva sul computer…**. I
+computi aperti da un file restano su quel file.
+
 Per portare un file nell'account: **Scarica › Copia nel tuo account**, sulla riga del computo. Anche i
 disegni collegati vengono copiati.
 
 Con l'account collegato trovi nel pannello Prezzario anche i **prezzari regionali** inclusi
-nell'abbonamento. Per scollegare il programma: **Esci**, accanto al tuo indirizzo email. I computi
+nell'abbonamento. Per scollegare il programma: **Esci**, in alto a destra. I computi
 restano nell'account.
 
 ## 3. Misure dal disegno

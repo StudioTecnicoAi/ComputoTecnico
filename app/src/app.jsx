@@ -912,6 +912,26 @@ function App() {
   const salvaConto = async (auto, sovrascrivi) => {
     const k = contoRef.current;
     setSalvo(true);
+    if (!k) {
+      // computo nuovo: si crea nell'account (con i disegni aperti) e da qui in poi si salva lì
+      try {
+        let x = c;
+        for (const d of x.disegni ?? []) {
+          if (d.asset || !modelli[d.id]) continue;
+          const r = await window.ctDesktop.account.caricaDisegno(modelli[d.id]);
+          if (r.ok) x = { ...x, disegni: x.disegni.map((g) => (g.id === d.id ? { ...g, asset: r.dati } : g)) };
+        }
+        const r = await chiediConto("POST", "/api/desktop/computi", { computo: x, totale: K.totale(K.calcola(x)) });
+        const nome = x.intestazione?.oggetto || "Computo";
+        setConto({ id: r.id, aggiornato: r.aggiornato, nome }); setConflitto(false);
+        setFileNome(nome);
+        if (x !== c) applica(() => x);
+        setLocale((d) => ({ ...(d ?? {}), id: "locale", nome, json: JSON.stringify(x), aggiornato: new Date().toISOString() }));
+        toast("Salvato nel tuo account: lo trovi in I miei computi e online");
+        return true;
+      } catch (e) { toast("Salvataggio nell'account non riuscito: " + e.message); return false; }
+      finally { setSalvo(false); }
+    }
     try {
       // i disegni aperti nel programma e non ancora nell'account si caricano prima del computo
       let x = c;
@@ -940,7 +960,7 @@ function App() {
   };
   const salva = async (conNome, auto) => {
     if (!c) return false;
-    if (FILE && contoRef.current && conNome !== true) return salvaConto(auto);
+    if (FILE && conNome !== true && (contoRef.current || (!handleRef.current && !auto && nelConto()))) return salvaConto(auto);
     if (FILE) return salvaLocale(conNome === true, auto);
     const db = dbRef.current;
     if (!db) { toast("Salvataggio non disponibile qui: usa Esporta JSON."); return false; }
@@ -1025,6 +1045,10 @@ function App() {
 
   // ---- desktop: account di app.studiotecnico.ai (facoltativo)
   const [account, setAccount] = useState({ stato: DESKTOP ? "carico" : "no" });
+  // con l'account collegato e la prova o l'abbonamento attivi, «Salva» di un computo nuovo lo mette nell'account
+  const nelConto = () => DESKTOP && account.stato === "ok" && !!account.attivo;
+  // le date dell'account arrivano in UTC senza fuso: senza «Z» verrebbero lette come ora locale
+  const utc = (d) => (d && !/(Z|[+-]\d\d:?\d\d)$/i.test(d) ? d + "Z" : d);
   const chiediConto = async (metodo, percorso, corpo) => {
     const r = await window.ctDesktop.account.richiesta(metodo, percorso, corpo);
     if (!r.ok) {
@@ -1073,7 +1097,7 @@ function App() {
   };
   // invito a collegare l'account nel pannello Prezzario (solo desktop, solo se non ci sono già regionali)
   const invitoAccount = DESKTOP && window.ctDesktop?.account && account.stato !== "carico" ? { stato: account.stato, inAccesso: account.inAccesso, accedi: accediAccount } : null;
-  const vociConto = useMemo(() => (account.computi ?? []).map((x) => ({ chiave: "account:" + x.id, id: x.id, titolo: x.nome, committente: x.committente, codice: x.codice_pratica, totale: x.totale, quando: x.aggiornato })), [account.computi]);
+  const vociConto = useMemo(() => (account.computi ?? []).map((x) => ({ chiave: "account:" + x.id, id: x.id, titolo: x.nome, committente: x.committente, codice: x.codice_pratica, totale: x.totale, quando: utc(x.aggiornato) })), [account.computi]);
   const jsonConto = async (v) => (await chiediConto("GET", "/api/desktop/computi/" + encodeURIComponent(v.id))).json;
   const azioniConto = {
     apri: async (v) => { try { await apriDaConto(v.id); } catch (e) { toast("Non riesco ad aprirlo: " + e.message); aggiornaAccount(); } },
@@ -1303,7 +1327,7 @@ function App() {
   computiAiRef.current = {
     elenco: async () => {
       const l = await window.ctDesktop.computi.elenco();
-      const conti = account.stato === "ok" ? account.computi.map((x) => ({ percorso: "account:" + x.id, oggetto: x.nome, committente: x.committente, codice_pratica: x.codice_pratica, totale: x.totale, ultima_modifica: x.aggiornato, nel_tuo_account: true, ...(conto?.id === x.id && !home ? { aperto_ora: true } : {}) })) : [];
+      const conti = account.stato === "ok" ? account.computi.map((x) => ({ percorso: "account:" + x.id, oggetto: x.nome, committente: x.committente, codice_pratica: x.codice_pratica, totale: x.totale, ultima_modifica: utc(x.aggiornato), nel_tuo_account: true, ...(conto?.id === x.id && !home ? { aperto_ora: true } : {}) })) : [];
       return [...conti, ...l.map((x) => ({ percorso: x.percorso, oggetto: x.oggetto || x.nome, committente: x.committente || undefined, codice_pratica: x.codice_pratica || undefined, totale: x.totale, ultima_apertura: x.modificato || x.aperto, ...(x.esiste ? {} : { file_mancante: true }), ...(handleRef.current === x.percorso && !home ? { aperto_ora: true } : {}) }))];
     },
     apri: async (percorso) => {
@@ -1326,7 +1350,7 @@ function App() {
       const x = VUOTO();
       x.intestazione = { ...x.intestazione, oggetto: String(oggetto || "Nuovo computo").slice(0, 300), ...(committente ? { committente: String(committente).slice(0, 200) } : {}), ...(comune ? { comune: String(comune).slice(0, 200) } : {}) };
       nuovoComputo(x); setTab("computo"); setHome(false);
-      return { creato: x.intestazione.oggetto, nota: "il computo è aperto nel programma ma non ancora salvato su file: alla fine ricorda all'utente di salvarlo (Salva con nome)" };
+      return { creato: x.intestazione.oggetto, nota: nelConto() ? "il computo è aperto nel programma ma non ancora salvato: alla fine ricorda all'utente di premere Salva (va nel suo account)" : "il computo è aperto nel programma ma non ancora salvato su file: alla fine ricorda all'utente di salvarlo (Salva con nome)" };
     },
   };
 
@@ -1421,6 +1445,8 @@ function App() {
     nuovaVoce({ supcat: rif?.supcat || (liste.sup.length === 1 ? liste.sup[0] : undefined), cat: catScelta, subcat: rif ? rif.subcat || "" : undefined });
   };
   const PZ = usePrezzari();
+  // prezzari regionali dell'abbonamento: si caricano appena l'account risulta collegato (anche all'avvio)
+  useEffect(() => { if (DESKTOP && (account.stato === "ok" || account.stato === "no")) PZ.aggiornaRegionali(); }, [account.stato]);
   const prezzari = PZ.lista;
   const [gestPz, setGestPz] = useState(false);
   const [collega, setCollega] = useState(false);
@@ -1624,12 +1650,12 @@ function App() {
           <>
             {CON_HOME && <button className="btn" onClick={chiudi} title="Chiudi il computo e torna a I miei computi">Chiudi</button>}
             <span className="file-locale" title={fileNome ? "File progetto: " + fileNome : "Progetto non ancora salvato su file"}>
-              <span className="lbl">{DESKTOP ? (conto ? "Account" : "File") : "Locale"}</span> {fileNome || "computo non salvato"}{sporco ? " •" : ""}
+              <span className="lbl">{DESKTOP ? (conto ? "Account" : fileNome ? "File" : "Nuovo") : "Locale"}</span> {fileNome || "computo non salvato"}{sporco ? " •" : ""}
             </span>
             {!CON_HOME && <button className="btn" onClick={() => seSalvato(nuovoComputo)}>Nuovo</button>}
             {!CON_HOME && <button className="btn" onClick={() => seSalvato(async () => { const r = await LOC.apriConPicker(); if (r?.file) apriComputo(r.file, r.handle); else if (!r) apriInput.current?.click(); })}>Apri…</button>}
             <input ref={apriInput} type="file" hidden accept=".json,.xlsm,.xlsx,application/json" onChange={(e) => { apriComputo(e.target.files?.[0]); e.target.value = ""; }} />
-            <button className="btn" onClick={() => salva(true)} disabled={!c || salvo}>Salva con nome…</button>
+            <button className="btn" onClick={() => salva(true)} disabled={!c || salvo} title={DESKTOP ? "Salva una copia in un file sul computer" : undefined}>{DESKTOP && account.stato === "ok" ? "Salva sul computer…" : "Salva con nome…"}</button>
             {DESKTOP && <button className="btn btn-ai" onClick={() => setCollega(true)}><span className={"pallino" + (aiAttiva ? " on" : "")} aria-hidden="true" />Collega AI</button>}
           </>
         ) : (
@@ -1652,6 +1678,15 @@ function App() {
           </>
         )}
         <span className="spazio" />
+        {DESKTOP && window.ctDesktop?.account && account.stato === "ok" && (
+          <span className="utente-barra">
+            <a href="https://app.studiotecnico.ai/account" target="_blank" rel="noreferrer" title={"Impostazioni dell'account " + (account.utente?.email ?? "") + " (si apre nel browser)"}>{account.utente?.nome || account.utente?.email}</a>
+            <button className="btn" onClick={esciAccount}>Esci</button>
+          </span>
+        )}
+        {DESKTOP && window.ctDesktop?.account && account.stato === "no" && (
+          <span className="utente-barra"><button className="btn" onClick={accediAccount} disabled={account.inAccesso}>{account.inAccesso ? "Accesso nel browser…" : "Accedi"}</button></span>
+        )}
         {!home && <div className="tabs" role="tablist" aria-label="Vista">
           {[["computo", "Computo"], ["entrambi", "Computo + disegno/prezzario"], ["disegno", "Disegno/prezzario"]].map(([k, n]) => (
             <button key={k} role="tab" aria-selected={vista === k} onClick={() => setVista(k)}>{n}</button>
