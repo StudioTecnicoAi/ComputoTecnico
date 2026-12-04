@@ -131,6 +131,10 @@ Nessun prezzario è incluso: ognuno importa i propri.
 3. Cerca per parole (es. «massetto sabbia cemento»), clic su una voce per leggerla tutta e
    **Aggiungi** (o trascinala nel computo).
 
+**Prezzari regionali dell'abbonamento.** Se hai la prova o l'abbonamento a ComputoTecnico online, collega
+l'account (pulsante **Accedi all'account** in I miei computi o nel pannello Prezzario): i prezzari regionali
+inclusi compaiono nell'elenco con «· regionale» e si usano come gli altri, anche dall'AI collegata.
+
 I prezzari importati restano nella cartella dati del programma (menu **Aiuto › Apri la cartella dei
 dati**). I prezzari commerciali sono protetti da diritti d'autore: usali secondo la tua licenza e non
 condividerli.

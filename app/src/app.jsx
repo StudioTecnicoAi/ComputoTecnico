@@ -1071,6 +1071,8 @@ function App() {
     setTab("computo"); setHome(false);
     return r;
   };
+  // invito a collegare l'account nel pannello Prezzario (solo desktop, solo se non ci sono già regionali)
+  const invitoAccount = DESKTOP && window.ctDesktop?.account && account.stato !== "carico" ? { stato: account.stato, inAccesso: account.inAccesso, accedi: accediAccount } : null;
   const vociConto = useMemo(() => (account.computi ?? []).map((x) => ({ chiave: "account:" + x.id, id: x.id, titolo: x.nome, committente: x.committente, codice: x.codice_pratica, totale: x.totale, quando: x.aggiornato })), [account.computi]);
   const jsonConto = async (v) => (await chiediConto("GET", "/api/desktop/computi/" + encodeURIComponent(v.id))).json;
   const azioniConto = {
@@ -1792,7 +1794,7 @@ function App() {
             <button role="tab" aria-selected={pannello === "disegno"} onClick={() => setPannello("disegno")}>Disegno</button>
             <button role="tab" aria-selected={pannello === "prezzario"} onClick={() => setPannello("prezzario")}>Prezzario</button>
           </div>
-          {pannello === "prezzario" && <PannelloPrezzario prezzari={prezzari} sorgente={sorgentePrezzari} voceAttiva={voceAttiva} catScelta={catScelta} liste={liste} aggiungi={aggiungiDaPrezzario} applicaAttiva={applicaAttiva} iniziaDrag={iniziaDrag} onGestisci={PZ.salva ? () => setGestPz(true) : null} />}
+          {pannello === "prezzario" && <PannelloPrezzario prezzari={prezzari} sorgente={sorgentePrezzari} voceAttiva={voceAttiva} catScelta={catScelta} liste={liste} aggiungi={aggiungiDaPrezzario} applicaAttiva={applicaAttiva} iniziaDrag={iniziaDrag} onGestisci={PZ.salva ? () => setGestPz(true) : null} account={invitoAccount} />}
           <div className="destra-corpo" hidden={pannello !== "disegno"}>
           <PannelloDisegno key={doc?.id ?? "x"} c={c} voce={voceAttiva} modelli={modelli} caricaModello={caricaModello} apriFile={apriDisegno} lavoro={lavoro}
             setDisegni={setDisegni} inserisci={inserisci} ricollega={ricollega && ricollega.vid === attiva ? { ...ricollega, desc: voceAttiva?.misure?.[ricollega.j]?.desc } : null} ricollegaRiga={ricollegaRiga} annullaRicollega={() => setRicollega(null)} evidReq={evidReq} toast={toast} aggiornaCollegate={aggiornaCollegate} puoAsset={FILE || puoAsset} />
@@ -1804,7 +1806,7 @@ function App() {
       {!FILE && !ONLINE && c && <Assistente c={c} voceAttiva={voceAttiva} getC={getC} setC={setC} docId={doc?.id} sorgente={sorgentePrezzari} prezzari={prezzari} />}
       {drag?.x != null && <div className="fantasma" style={{ left: drag.x + 12, top: drag.y + 8 }}>{drag.etichetta}</div>}
       {collega && <CollegaAI chiudi={() => setCollega(false)} toast={toast} />}
-      {gestPz && <GestionePrezzari prezzari={prezzari} salva={PZ.salva} elimina={PZ.elimina} chiudi={() => setGestPz(false)} toast={toast}
+      {gestPz && <GestionePrezzari prezzari={prezzari} salva={PZ.salva} elimina={PZ.elimina} chiudi={() => setGestPz(false)} toast={toast} account={invitoAccount}
         online={ONLINE ? { sonoAdmin, pubblica: async (p, meta) => { await pubblicaRegionale(await sorgentePrezzari(p.id), meta); await PZ.aggiornaRegionali(); }, ritira: async (id) => { await ritiraRegionale(id); await PZ.aggiornaRegionali(); } } : null} />}
       {anteprima && c && <Anteprima c={c} applica={applica} chiudi={() => setAnteprima(null)} formatoIniziale={anteprima} scarica={scarica} toast={toast} />}
       {(msg || lavoro) && (

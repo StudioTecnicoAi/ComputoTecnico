@@ -698,3 +698,5 @@ button.link{color:var(--verde);text-decoration:underline;text-underline-offset:3
 .gl-riga.drop-sopra::before,.gl-riga.drop-sotto::after{content:"";position:absolute;left:0;right:0;height:2px;background:var(--acc);border-radius:2px}
 .gl-riga.drop-sopra::before{top:-3px}
 .gl-riga.drop-sotto::after{bottom:-3px}
+.pz-invito{margin-top:14px}
+.pz-invito .btn{margin-top:6px}

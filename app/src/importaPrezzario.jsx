@@ -1,8 +1,9 @@
 // Finestra «Prezzari»: importa da database, XML DEI, Excel o CSV; elenca ed elimina quelli presenti.
+import { InvitoAccount } from "./prezzario.jsx";
 import React, { useEffect, useState } from "react";
 import { tipoFile, leggiSqlite, leggiXmlDei, leggiTabelle, proponiColonne, daTabella, controllaJson, CAMPI_TABELLA, idDa } from "./importa.js";
 
-export function GestionePrezzari({ prezzari, salva, elimina, chiudi, toast, online }) {
+export function GestionePrezzari({ prezzari, salva, elimina, chiudi, toast, online, account }) {
   const [admin, setAdmin] = useState(false);
   useEffect(() => { online?.sonoAdmin().then(setAdmin); }, []);
   const [pubblico, setPubblico] = useState(null); // { p, nome, regione, anno, atto }
@@ -79,6 +80,7 @@ export function GestionePrezzari({ prezzari, salva, elimina, chiudi, toast, onli
             <section className="pzw-sez">
               <h3>Prezzari presenti</h3>
               {!prezzari.length && <p className="aiuto">Nessun prezzario ancora: importane uno per consultarlo a fianco del computo e copiarne le voci.</p>}
+              {account && !prezzari.some((p) => p.regionale || String(p.id).startsWith("reg-")) && <InvitoAccount {...account} />}
               <ul className="pzw-lista">
                 {prezzari.map((p) => (
                   <li key={p.id}>

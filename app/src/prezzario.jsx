@@ -39,12 +39,23 @@ function RigaVoce({ p, v, liv = 0, sel, scegli, iniziaDrag, conCap }) {
   );
 }
 
+// programma desktop: i prezzari regionali dell'abbonamento arrivano collegando l'account di ComputoTecnico online
+export function InvitoAccount({ stato, inAccesso, accedi }) {
+  if (stato === "ok") return <p className="aiuto pz-invito">Prezzari regionali dell'abbonamento: non ce ne sono di disponibili per il tuo account, oppure la prova o l'abbonamento sono scaduti.</p>;
+  return (
+    <div className="pz-invito">
+      <p className="aiuto"><b>Hai l'abbonamento a ComputoTecnico online?</b> Collega l'account per avere qui anche i prezzari regionali inclusi.</p>
+      <button className="btn" onClick={accedi} disabled={inAccesso}>{inAccesso ? "Completa l'accesso nel browser…" : "Accedi all'account"}</button>
+    </div>
+  );
+}
 export function PannelloPrezzario(props) {
   if (!props.prezzari?.length) return (
     <section className="pannello-pz pz-vuoto" aria-label="Prezzario">
       <p><b>Nessun prezzario ancora.</b></p>
       <p className="aiuto">Importa il prezzario della tua regione o il DEI (Excel, CSV, XML o database): lo consulti qui accanto al computo e ne copi le voci con un clic o trascinandole.</p>
       {props.onGestisci && <button className="btn pieno" onClick={props.onGestisci}>Importa un prezzario…</button>}
+      {props.account && <InvitoAccount {...props.account} />}
     </section>
   );
   return <PannelloPrezzarioPieno {...props} />;
