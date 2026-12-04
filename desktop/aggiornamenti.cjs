@@ -36,12 +36,21 @@ async function ultima() {
   return { versione: String(j.tag_name).replace(/^v/, ""), note: j.body || "", url: asset?.browser_download_url, byte: asset?.size };
 }
 
-async function scarica(url, dest, byte, finestra) {
+// avanzamento mostrato nella finestra del programma (barra in basso) e sull'icona nella barra delle applicazioni
+function avvisa(finestra, dati) {
+  if (finestra && !finestra.isDestroyed()) finestra.webContents.send("aggiornamento", dati);
+}
+const attendi = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+async function scarica(url, dest, byte, finestra, versione) {
   const r = await net.fetch(url);
   if (!r.ok || !r.body) throw new Error("download non riuscito (" + r.status + ")");
   const tmp = dest + ".part";
   const out = fs.createWriteStream(tmp);
   let n = 0;
+  let ultimo = 0;
+  const totale = byte || Number(r.headers.get("content-length")) || 0;
+  avvisa(finestra, { fase: "scarico", versione, fatto: 0, totale });
   const reader = r.body.getReader();
   try {
     for (;;) {
@@ -49,13 +58,15 @@ async function scarica(url, dest, byte, finestra) {
       if (done) break;
       n += value.length;
       if (!out.write(Buffer.from(value))) await new Promise((ok) => out.once("drain", ok));
-      if (byte && finestra && !finestra.isDestroyed()) finestra.setProgressBar(n / byte);
+      if (totale && finestra && !finestra.isDestroyed()) finestra.setProgressBar(n / totale);
+      if (Date.now() - ultimo > 200) { ultimo = Date.now(); avvisa(finestra, { fase: "scarico", versione, fatto: n, totale }); }
     }
   } finally {
     await new Promise((ok) => out.end(ok));
     if (finestra && !finestra.isDestroyed()) finestra.setProgressBar(-1);
   }
   if (byte && n !== byte) { await fsp.rm(tmp, { force: true }); throw new Error("file scaricato incompleto"); }
+  avvisa(finestra, { fase: "scarico", versione, fatto: n, totale: totale || n });
   await fsp.rename(tmp, dest);
   return dest;
 }
@@ -64,7 +75,9 @@ async function installa(info, finestra, esci) {
   const file = nomeFile();
   if (process.platform === "win32") {
     const dest = path.join(app.getPath("temp"), file);
-    await scarica(info.url, dest, info.byte, finestra);
+    await scarica(info.url, dest, info.byte, finestra, info.versione);
+    avvisa(finestra, { fase: "installo", versione: info.versione });
+    await attendi(2500);
     // l'installatore parte solo quando la finestra si è chiusa davvero (dopo l'eventuale conferma per le modifiche).
     // /S = silenzioso (mantiene la cartella di installazione), --force-run = riapre il programma alla fine
     esci(() => spawn(dest, ["/S", "--updated", "--force-run"], { detached: true, stdio: "ignore" }).unref());
@@ -73,7 +86,9 @@ async function installa(info, finestra, esci) {
   if (process.platform === "linux" && process.env.APPIMAGE) {
     const att = process.env.APPIMAGE;
     const nuovo = att + ".nuovo";
-    await scarica(info.url, nuovo, info.byte, finestra);
+    await scarica(info.url, nuovo, info.byte, finestra, info.versione);
+    avvisa(finestra, { fase: "riavvio", versione: info.versione });
+    await attendi(1500);
     await fsp.chmod(nuovo, 0o755);
     await fsp.rename(nuovo, att);
     esci(() => app.relaunch({ execPath: att }));
@@ -81,7 +96,8 @@ async function installa(info, finestra, esci) {
   }
   if (process.platform === "darwin") {
     const dest = path.join(app.getPath("downloads"), file);
-    await scarica(info.url, dest, info.byte, finestra);
+    await scarica(info.url, dest, info.byte, finestra, info.versione);
+    avvisa(finestra, { fase: "fine" });
     await shell.openPath(dest);
     await dialog.showMessageBox(finestra, {
       type: "info", buttons: ["Ho capito"], title: "Aggiornamento scaricato",
@@ -131,6 +147,7 @@ async function controlla({ finestra, manuale = false, esci }) {
     if (response !== 0) return;
     if (!info.url) { shell.openExternal(PAGINA); return; }
     try { await installa(info, finestra, esci); } catch (e) {
+      avvisa(finestra, { fase: "fine" });
       const { response: r } = await dialog.showMessageBox(finestra, { type: "error", title: "Aggiornamento", buttons: ["Apri la pagina di download", "Chiudi"], message: "Aggiornamento non riuscito", detail: String(e.message || e) });
       if (r === 0) shell.openExternal(PAGINA);
     }

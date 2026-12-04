@@ -49,6 +49,24 @@ const sorgentePrezzari = async (id, meta) => {
   }
   return JSON.parse(await gunzipB64(b64));
 };
+const mb = (n) => (n / 1048576).toLocaleString("it-IT", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+function BarraAggiornamento({ a, chiudi }) {
+  const pct = a.totale ? Math.min(100, Math.round((a.fatto / a.totale) * 100)) : null;
+  const testo = {
+    scarico: "Scarico ComputoTecnico " + (a.versione ?? "") + "…" + (pct != null ? " " + pct + "% (" + mb(a.fatto) + " di " + mb(a.totale) + " MB)" : a.fatto ? " " + mb(a.fatto) + " MB" : ""),
+    installo: "Scaricato. Ora il programma si chiude, si aggiorna e si riapre da solo: ci vuole circa mezzo minuto, non riaprirlo nel frattempo.",
+    riavvio: "Scaricato. Il programma si riavvia con la versione " + (a.versione ?? "") + "…",
+    annullato: "Aggiornamento annullato perché hai scelto di non chiudere il programma. Salva il computo e riprova con Verifica aggiornamenti.",
+  }[a.fase] ?? "";
+  return (
+    <div className={"agg-barra agg-" + a.fase} role="status" aria-live="polite">
+      <span className="agg-testo">{testo}</span>
+      {a.fase === "scarico" && <span className="agg-traccia" aria-hidden="true"><span className={"agg-pieno" + (pct == null ? " indefinito" : "")} style={pct != null ? { width: pct + "%" } : undefined} /></span>}
+      {a.fase === "annullato" && <button className="btn" onClick={chiudi}>Chiudi</button>}
+    </div>
+  );
+}
+
 function usePrezzari() {
   const [privati, setPrivati] = useState([]);
   // online: prezzari regionali condivisi, inclusi nella prova e nell'abbonamento
@@ -1043,6 +1061,10 @@ function App() {
   // chiude il computo (chiedendo prima di salvare le modifiche) e torna all'elenco
   const chiudi = () => seSalvato(() => { carica(base); setAttiva(null); setAperte(new Set()); setConto(null); setConflitto(false); setHome(true); });
 
+  // ---- desktop: avanzamento dell'aggiornamento del programma (barra in basso)
+  const [agg, setAgg] = useState(null);
+  useEffect(() => (DESKTOP && window.ctDesktop?.onAggiornamento ? window.ctDesktop.onAggiornamento((x) => setAgg(x?.fase === "fine" ? null : x)) : undefined), []);
+
   // ---- desktop: account di app.studiotecnico.ai (facoltativo)
   const [account, setAccount] = useState({ stato: DESKTOP ? "carico" : "no" });
   // con l'account collegato e la prova o l'abbonamento attivi, «Salva» di un computo nuovo lo mette nell'account
@@ -1694,6 +1716,7 @@ function App() {
         </div>}
       </header>
 
+      {agg && <BarraAggiornamento a={agg} chiudi={() => setAgg(null)} />}
       {FILE && bozza && (
         <div className="avviso bozza">
           <span>C'è un lavoro dell'ultima sessione{bozza.fileNome ? " (" + bozza.fileNome + ")" : bozza.nome ? " (" + bozza.nome + ")" : ""} {DESKTOP ? " non salvato." : " rimasto nel browser."}</span>

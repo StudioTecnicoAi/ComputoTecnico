@@ -16,6 +16,8 @@ contextBridge.exposeInMainWorld("ctDesktop", {
   leggiDisegno: (percorso) => ipcRenderer.invoke("disegno-leggi", percorso),
   versione: () => ipcRenderer.invoke("versione"),
   verificaAggiornamenti: () => ipcRenderer.invoke("aggiornamenti-verifica"),
+  // avanzamento dell'aggiornamento: { fase: "scarico"|"installo"|"riavvio"|"fine", versione, fatto, totale }
+  onAggiornamento: (fn) => ascolta("aggiornamento", fn),
   // account di app.studiotecnico.ai: ogni funzione risponde { ok, dati } oppure { ok:false, errore, codice }
   account: {
     stato: () => ipcRenderer.invoke("account-stato"),

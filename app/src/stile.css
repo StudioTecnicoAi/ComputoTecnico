@@ -703,3 +703,9 @@ button.link{color:var(--verde);text-decoration:underline;text-underline-offset:3
 .utente-barra{display:flex;align-items:center;gap:10px;margin-left:auto;min-width:0}
 .utente-barra a{color:#fff;font-weight:600;font-size:13px;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
 .utente-barra a:hover{text-decoration:underline}
+.agg-barra{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:60;width:min(560px,calc(100% - 32px));box-sizing:border-box;display:flex;flex-direction:column;gap:8px;padding:12px 16px;border-radius:10px;background:#14213D;color:#fff;box-shadow:0 8px 28px rgba(0,0,0,.28);font-size:13.5px;line-height:1.4}
+.agg-barra.agg-annullato{flex-direction:row;align-items:center;justify-content:space-between}
+.agg-traccia{display:block;height:8px;border-radius:4px;background:rgba(255,255,255,.18);overflow:hidden}
+.agg-pieno{display:block;height:100%;background:#F28C28;border-radius:4px;transition:width .2s}
+.agg-pieno.indefinito{width:35%;animation:agg-va 1.2s ease-in-out infinite}
+@keyframes agg-va{0%{margin-left:-35%}100%{margin-left:100%}}

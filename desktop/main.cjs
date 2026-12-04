@@ -42,7 +42,11 @@ function creaFinestra() {
     finestra.webContents.executeJavaScript("!!window.__ctDaSalvare", true).catch(() => false).then(async (daSalvare) => {
       if (daSalvare) {
         const { response } = await dialog.showMessageBox(finestra, { type: "warning", buttons: ["Esci senza salvare", "Annulla"], defaultId: 1, cancelId: 1, title: NOME, message: "Il computo aperto ha modifiche non salvate", detail: "Se esci adesso le modifiche vanno perse. Premi Annulla e salva il computo." });
-        if (response !== 0) { esciDopo = null; return; }
+        if (response !== 0) {
+          // chiusura annullata: se era per un aggiornamento, la barra lo dice (si riprova con Verifica aggiornamenti)
+          if (esciDopo) finestra.webContents.send("aggiornamento", { fase: "annullato" });
+          esciDopo = null; return;
+        }
       }
       confermata = true;
       const dopo = esciDopo; esciDopo = null;
