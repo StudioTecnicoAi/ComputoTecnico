@@ -100,14 +100,6 @@
       ],
       "category": "Office",
       "icon": "build/icon.png"
-    },
-    "fileAssociations": [
-      {
-        "ext": "json",
-        "name": "Computo",
-        "description": "Computo di ComputoTecnico",
-        "role": "Editor"
-      }
-    ]
+    }
   }
 }

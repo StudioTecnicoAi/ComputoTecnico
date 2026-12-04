@@ -259,7 +259,8 @@ function comandoMcp() {
   return { command: process.execPath, args: [script], env: { ELECTRON_RUN_AS_NODE: "1", CT_DATI: DATI() } };
 }
 // File di configurazione di Claude Desktop. Su Windows la versione di Claude installata come pacchetto (MSIX,
-// l'installatore attuale) legge una copia «virtualizzata» in %LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude:
+// l'installatore attuale) legge %LOCALAPPDATA%\Claude-Data\claude_…, oppure una copia «virtualizzata» in
+// %LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude:
 // se esiste, è quella che conta, e scrivere solo in %APPDATA%\Claude non basta. Si scrive in tutte quelle presenti.
 function configClaudeTutti() {
   const nome = path.join("Claude", "claude_desktop_config.json");
@@ -268,6 +269,13 @@ function configClaudeTutti() {
     return [path.join(base, nome)];
   }
   const l = [];
+  // versione più recente: %LOCALAPPDATA%\Claude-Data\claude_<id pacchetto>\claude_desktop_config.json
+  const dati = process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, "Claude-Data");
+  try {
+    for (const d of fs.readdirSync(dati)) {
+      if (/claude/i.test(d) && fs.statSync(path.join(dati, d)).isDirectory()) l.push(path.join(dati, d, "claude_desktop_config.json"));
+    }
+  } catch {}
   const pacchetti = process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, "Packages");
   try {
     for (const d of fs.readdirSync(pacchetti)) {
