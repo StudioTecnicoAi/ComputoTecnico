@@ -258,22 +258,42 @@ function comandoMcp() {
   const script = path.join(__dirname, "mcp.cjs").replace(/app\.asar([\\/])/, "app.asar.unpacked$1");
   return { command: process.execPath, args: [script], env: { ELECTRON_RUN_AS_NODE: "1", CT_DATI: DATI() } };
 }
-function configClaude() {
-  const base = process.platform === "win32" ? process.env.APPDATA : process.platform === "darwin" ? path.join(app.getPath("home"), "Library", "Application Support") : app.getPath("appData");
-  return path.join(base, "Claude", "claude_desktop_config.json");
+// File di configurazione di Claude Desktop. Su Windows la versione di Claude installata come pacchetto (MSIX,
+// l'installatore attuale) legge una copia «virtualizzata» in %LOCALAPPDATA%\Packages\Claude_…\LocalCache\Roaming\Claude:
+// se esiste, è quella che conta, e scrivere solo in %APPDATA%\Claude non basta. Si scrive in tutte quelle presenti.
+function configClaudeTutti() {
+  const nome = path.join("Claude", "claude_desktop_config.json");
+  if (process.platform !== "win32") {
+    const base = process.platform === "darwin" ? path.join(app.getPath("home"), "Library", "Application Support") : app.getPath("appData");
+    return [path.join(base, nome)];
+  }
+  const l = [];
+  const pacchetti = process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, "Packages");
+  try {
+    for (const d of fs.readdirSync(pacchetti)) {
+      if (!/claude/i.test(d)) continue;
+      const roaming = path.join(pacchetti, d, "LocalCache", "Roaming");
+      if (fs.existsSync(path.join(roaming, "Claude"))) l.push(path.join(roaming, nome));
+    }
+  } catch {}
+  if (process.env.APPDATA) l.push(path.join(process.env.APPDATA, nome));
+  return l;
 }
 ipcMain.handle("mcp-info", () => {
-  const cfg = configClaude();
+  const tutti = configClaudeTutti();
+  const cfg = tutti[0];
   let configurato = false;
   try { configurato = !!JSON.parse(fs.readFileSync(cfg, "utf8")).mcpServers?.[CHIAVE_MCP]; } catch {}
-  return { server: comandoMcp(), configClaude: cfg, claudeInstallato: fs.existsSync(path.dirname(cfg)), configurato, ultimaChiamata, piattaforma: process.platform, versione: app.getVersion() };
+  return { server: comandoMcp(), configClaude: cfg, claudeInstallato: tutti.some((f) => fs.existsSync(path.dirname(f))), configurato, ultimaChiamata, piattaforma: process.platform, versione: app.getVersion() };
 });
 // nome con cui ComputoTecnico compare tra i connettori di Claude Desktop: «desktop» lo distingue dal
 // connettore della versione online (app.studiotecnico.ai), che si chiama anch'esso ComputoTecnico
 const CHIAVE_MCP = "computotecnico-desktop";
 // le versioni fino alla 0.1.2 usavano la chiave «computotecnico»: la rinomina se la trova (all'avvio)
 async function migraConfigClaude() {
-  const cfg = configClaude();
+  for (const cfg of configClaudeTutti()) await migraUno(cfg);
+}
+async function migraUno(cfg) {
   try {
     const t = await fsp.readFile(cfg, "utf8");
     const dati = JSON.parse(t);
@@ -286,7 +306,11 @@ async function migraConfigClaude() {
   } catch {}
 }
 ipcMain.handle("mcp-configura-claude", async () => {
-  const cfg = configClaude();
+  const tutti = configClaudeTutti();
+  for (const cfg of tutti) await configuraUno(cfg);
+  return { ok: true, file: tutti[0], files: tutti };
+});
+async function configuraUno(cfg) {
   await fsp.mkdir(path.dirname(cfg), { recursive: true });
   let dati = {};
   try {
@@ -297,8 +321,7 @@ ipcMain.handle("mcp-configura-claude", async () => {
   const { computotecnico: _, ...altri } = dati.mcpServers ?? {};
   dati.mcpServers = { ...altri, [CHIAVE_MCP]: comandoMcp() };
   await fsp.writeFile(cfg, JSON.stringify(dati, null, 2));
-  return { ok: true, file: cfg };
-});
+}
 // account di app.studiotecnico.ai (facoltativo): gli errori tornano all'interfaccia con un codice
 const conCodice = (fn) => async (...a) => { try { return { ok: true, dati: await fn(...a) }; } catch (e) { return { ok: false, errore: String(e.message || e), codice: e.codice ?? null, aggiornato: e.aggiornato }; } };
 // pulsante «Verifica aggiornamenti» nella pagina iniziale (lo stesso controllo del menu Aiuto)

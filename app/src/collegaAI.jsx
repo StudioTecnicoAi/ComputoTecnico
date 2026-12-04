@@ -60,6 +60,7 @@ export function CollegaAI({ chiudi, toast }) {
             <li>Poi chiedi quello che ti serve, per esempio: «Apri il computo Rossi e aggiungi il massetto di 6 cm per 120 m² nei SOTTOFONDI E MASSETTI», oppure «Apri la pianta C:\Progetti\Rossi\pianta.dwg e misura i locali».</li>
           </ol>
           <p className="aiuto"><b>Avevi già collegato ComputoTecnico</b>, oppure il programma si è appena aggiornato? Premi <b>Configura di nuovo</b>, riavvia Claude e ripeti la frase qui sopra in una nuova chat: le versioni nuove possono avere strumenti nuovi, e Claude li vede (e chiede il permesso) solo dopo essersi ricollegato.</p>
+          <p className="aiuto"><b>In Claude non compare «computotecnico-desktop»</b> (Impostazioni › Sviluppatore)? Aggiungilo a mano: in Claude <b>Impostazioni › Sviluppatore › Modifica configurazione</b>, apri il file, incolla dentro <code>"mcpServers"</code> la voce di <b>Copia la configurazione</b> (più sotto), salva, chiudi del tutto Claude e riaprilo.</p>
           <p className="aiuto"><b>Usi anche ComputoTecnico online?</b> In Claude avrai due connettori: «ComputoTecnico» (online, i computi del tuo account) e «computotecnico-desktop» (questo programma). Per lavorare qui, nella richiesta di' «nel programma sul computer», oppure spegni il connettore online in quella chat (pulsante + › Connettori).</p>
         </section>
 

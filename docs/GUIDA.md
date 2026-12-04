@@ -278,6 +278,13 @@ aprirne uno («apri il computo Rossi») o crearne uno nuovo; alla fine lo salvi 
 
 **Claude non vede gli strumenti di ComputoTecnico.** Controlla di aver chiuso del tutto Claude Desktop
 dopo la configurazione. In Claude: Impostazioni › Sviluppatore deve comparire «computotecnico-desktop».
+Su Windows, con la 0.1.4 e precedenti, la configurazione automatica può non arrivare alla versione di Claude
+installata dal suo installatore attuale (che tiene la configurazione in un'altra cartella): aggiorna
+ComputoTecnico e premi **Collega AI › Configura di nuovo**. In alternativa, a mano: in Claude
+**Impostazioni › Sviluppatore › Modifica configurazione**, apri il file indicato e incolla dentro
+`"mcpServers"` la voce mostrata in **Collega AI**, riquadro «Altre app con supporto MCP» (pulsante **Copia la
+configurazione**); poi chiudi del tutto Claude e
+riaprilo.
 
 **Un DWG non si apre.** Prova a salvarlo da CAD in una versione precedente (es. AutoCAD 2013) o in
 DXF.
