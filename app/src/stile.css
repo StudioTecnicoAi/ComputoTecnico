@@ -731,3 +731,4 @@ button.link{color:var(--verde);text-decoration:underline;text-underline-offset:3
 .nota-dlg .nd-ctx{font-size:11.5px;color:var(--muted)}
 .nota-dlg textarea{width:100%;box-sizing:border-box;resize:vertical;font:inherit}
 .nd-azioni{display:flex;gap:6px;justify-content:flex-end}
+.lp-testa .btn.piccolo{padding:3px 9px;font-size:12px;min-height:0;margin-right:8px}

@@ -299,8 +299,8 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
           <button className={"str" + (layerAperti ? " on" : "")} onClick={() => { setLayerAperti((x) => !x); setNoteAperte(false); }} disabled={!m} aria-pressed={layerAperti}>
             <Icona d="M10 3l7 4-7 4-7-4zM3 11l7 4 7-4" /><span>Layer</span>
           </button>
-          <button className={"str" + (noteAperte ? " on" : "")} title="Le note per l'AI su questo disegno" onClick={() => { setNoteAperte((x) => !x); setLayerAperti(false); }} disabled={!m} aria-pressed={noteAperte}>
-            <Icona d="M5 3h10v14l-5-3-5 3z" /><span>Note{noteAperteN ? " (" + noteAperteN + ")" : ""}</span>
+          <button className={"str" + (noteAperte ? " on" : "")} title="Elenco delle note per l'AI su questo disegno (per scriverne una usa lo strumento Nota)" onClick={() => { if (!noteAperte && !note.length) setStrumento("nota"); setNoteAperte((x) => !x); setLayerAperti(false); }} disabled={!m} aria-pressed={noteAperte}>
+            <Icona d="M5 3h10v14l-5-3-5 3z" /><span>Elenco note{noteAperteN ? " (" + noteAperteN + ")" : ""}</span>
           </button>
         </div>
       </div>
@@ -365,10 +365,11 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
             <div className="lp-testa">
               <b>Note per l'AI</b>
               <span className="spazio" />
+              <button className={"btn piccolo" + (strumento === "nota" ? " pieno" : "")} onClick={() => setStrumento("nota")} title="Attiva lo strumento Nota: poi clicca un punto o trascina un riquadro sul disegno">+ Nuova nota</button>
               <button className="link" onClick={() => setNoteAperte(false)}>chiudi</button>
             </div>
             <div className="lp-lista">
-              {!note.length && <p className="aiuto np-vuoto">Nessuna nota. Con lo strumento <b>Nota</b> clicca un punto o trascina un riquadro (es. su una facciata) e scrivi cosa fare, per esempio «cappotto su questa facciata, aperture a dedurre». Poi in chat: «guarda le note sul disegno».</p>}
+              {!note.length && <p className="aiuto np-vuoto">Nessuna nota. {strumento === "nota" ? <>Lo strumento <b>Nota</b> è attivo: clicca un punto o trascina un riquadro sul disegno</> : <>Premi <b>+ Nuova nota</b>, poi clicca un punto o trascina un riquadro sul disegno</>} (es. su una facciata) e scrivi cosa fare, per esempio «cappotto su questa facciata, aperture a dedurre». Poi in chat: «guarda le note sul disegno».</p>}
               {[...note].sort((a, z) => a.num - z.num).map((n) => (
                 <div key={n.num} className={"np-nota" + (n.stato === "fatta" ? " fatta" : "") + (notaEvid === n.num ? " evid" : "")} onClick={() => setNotaEvid(n.num)}>
                   <div className="np-testa">

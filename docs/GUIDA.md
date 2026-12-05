@@ -256,7 +256,7 @@ Con lo strumento **Nota** del pannello Disegno indichi all'AI dove e cosa fare:
   facciata, aperture a dedurre»;
 - con degli elementi selezionati, **Nota per l'AI su questi elementi**.
 
-Le note compaiono come segnaposto numerati (rossi da fare, verdi fatte) e nell'elenco **Note**, dove
+Le note compaiono come segnaposto numerati (rossi da fare, verdi fatte) e nell'**Elenco note**, dove
 puoi andare alla nota, modificarla, segnarla fatta o eliminarla. Si salvano nel computo insieme al
 disegno e restano anche quando carichi una nuova versione del DWG.
 
