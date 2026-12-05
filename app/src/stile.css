@@ -208,6 +208,8 @@ textarea.campo{resize:vertical;line-height:1.45}
 .misura-viva{position:absolute;left:8px;top:8px;right:8px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;background:rgba(10,14,11,.85);color:#f1f5f0;padding:6px 10px;border-radius:6px;font-size:13px;max-width:max-content}
 .misura-viva .mono{color:#ff8de8;font-weight:600;font-size:15px}
 .misura-viva .aiuto{color:#b9c6b8}
+.misura-viva .tratto{font-size:13px;color:#5dff7a;font-weight:500}
+.chip-dwg.modifica{padding:1px 4px;letter-spacing:0}
 .dwg-piede{border-top:1px solid var(--line);padding:8px 12px 10px;display:grid;gap:8px;max-height:46%;overflow:auto}
 .scala{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .avv-unita{font-size:11px;color:var(--rosso);border:1px solid var(--rosso);border-radius:4px;padding:0 5px}

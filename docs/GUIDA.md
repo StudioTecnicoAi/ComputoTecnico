@@ -123,6 +123,16 @@ restano nell'account.
 
 Se il disegno non è in scala, usa **Calibra scala** su una quota nota.
 
+**Disegnare a mano.** Il punto si aggancia a estremi, intersezioni, punti medi e linee del disegno, e ai
+vertici della misura stessa (il nome dell'aggancio compare accanto al cursore; **Alt** lo disattiva).
+Tenendo **Maiusc** il tratto resta orizzontale o verticale (orto). Mentre disegni vedi la misura totale e
+la lunghezza del tratto in corso.
+
+**Correggere una misura.** Dopo averla chiusa, trascina un vertice per spostarlo, trascina il **+** a metà
+di un lato per aggiungere un vertice, e togline uno con doppio clic, tasto destro o **Canc**. Il valore si
+aggiorna mentre muovi. Per una riga già inserita, clic su **✎** accanto a **DWG** nella riga: la forma si
+riapre sul disegno, la correggi e confermi con **Aggiorna la riga**.
+
 ## 4. Prezzari
 
 Nessun prezzario è incluso: ognuno importa i propri.

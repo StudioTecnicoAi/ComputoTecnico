@@ -166,3 +166,29 @@ function dentroV(x, y, v) {
 }
 // vertici del riquadro di una nota, come misura «a mano» collegata al disegno
 export const angoliRiquadro = (r) => [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]];
+
+// --- geometria per gli strumenti di disegno (aggancio, orto, modifica dei vertici)
+// punto d'incontro di due segmenti [ax,ay]-[bx,by] e [cx,cy]-[dx,dy], o null se non si toccano
+export function intersezioneSegmenti(ax, ay, bx, by, cx, cy, dx, dy) {
+  const rx = bx - ax, ry = by - ay, sx = dx - cx, sy = dy - cy;
+  const den = rx * sy - ry * sx;
+  if (Math.abs(den) < 1e-12 * (Math.hypot(rx, ry) * Math.hypot(sx, sy) || 1)) return null; // paralleli
+  const t = ((cx - ax) * sy - (cy - ay) * sx) / den;
+  const u = ((cx - ax) * ry - (cy - ay) * rx) / den;
+  const e = 1e-9;
+  if (t < -e || t > 1 + e || u < -e || u > 1 + e) return null;
+  return [ax + t * rx, ay + t * ry];
+}
+// punto del segmento più vicino a [px,py]
+export function piuVicinoSuSegmento(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay;
+  const l = dx * dx + dy * dy;
+  const t = l ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l)) : 0;
+  return [ax + t * dx, ay + t * dy];
+}
+// orto: tratto da rif a p reso orizzontale o verticale (la direzione più vicina)
+export const orto = (rif, p) => (Math.abs(p[0] - rif[0]) >= Math.abs(p[1] - rif[1]) ? [p[0], rif[1]] : [rif[0], p[1]]);
+// minimo di punti perché la misura abbia senso
+export const minimoPunti = (k) => (k === "area" ? 3 : k === "len" ? 2 : 1);
+// toglie il vertice i se restano abbastanza punti; altrimenti restituisce i punti com'erano
+export const togliVertice = (pt, i, k) => (pt.length > minimoPunti(k) && i >= 0 && i < pt.length ? pt.filter((_, j) => j !== i) : pt);
