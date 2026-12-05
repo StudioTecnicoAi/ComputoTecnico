@@ -2,7 +2,7 @@
 // Le righe create sono «collegate» come quelle inserite a mano dal pannello Disegno: quando l'utente
 // sostituisce il disegno con una versione modificata si ricalcolano da sole (vedi ricalcola in app.jsx).
 import * as K from "./calc.js";
-import { applicaRegola, fattoreIniziale, entiDellaNota, figuraSotto, bbEnt, angoliRiquadro, areaPunti, lunghezzaPunti } from "./misureDisegno.js";
+import { applicaRegola, fattoreIniziale, controllaScala, entiDellaNota, figuraSotto, bbEnt, angoliRiquadro, areaPunti, lunghezzaPunti } from "./misureDisegno.js";
 
 const TIPI = { LINE: "linea", LWPOLYLINE: "polilinea", POLYLINE2D: "polilinea", POLYLINE3D: "polilinea 3D", CIRCLE: "cerchio", ARC: "arco", ELLIPSE: "ellisse", SPLINE: "spline", HATCH: "retino", SOLID: "solido", INSERT: "blocco", TEXT: "testo", MTEXT: "testo", DIMENSION: "quota", "3DFACE": "faccia 3D", LEADER: "direttrice" };
 const R2 = (v) => Math.round(v * 100) / 100;
@@ -60,6 +60,18 @@ function analizza(m, f, n) {
     }
     const chiuse = es.filter((e) => e.area != null && e.area > 0).sort((a, b) => b.area - a.area);
     const et = etichette(m, chiuse.slice(0, 200));
+    // figure chiuse ripetute con le stesse misure (es. pannelli fotovoltaici, lucernari, posti auto disegnati
+    // come rettangoli e non come blocchi): servono per contare gli elementi
+    const gruppi = new Map();
+    for (const e of chiuse) {
+      const bb = bbEnt(e);
+      if (!bb) continue;
+      const a = R2((bb[2] - bb[0]) * f), b = R2((bb[3] - bb[1]) * f);
+      const k = Math.min(a, b) + "x" + Math.max(a, b) + "|" + nome(e);
+      const g = gruppi.get(k) ?? { numero: 0, larghezza_m: Math.min(a, b), lunghezza_m: Math.max(a, b), area_m2: R2(e.area * f * f), layer: nome(e), id: [] };
+      g.numero++; if (g.id.length < 100) g.id.push(e.h);
+      gruppi.set(k, g);
+    }
     Object.assign(o, {
       tipo: "riquadro",
       riquadro: { larghezza_m: R2((r[2] - r[0]) * f), altezza_m: R2((r[3] - r[1]) * f), area_m2: R2((r[2] - r[0]) * (r[3] - r[1]) * f * f) },
@@ -67,6 +79,7 @@ function analizza(m, f, n) {
       layer: [...lay.values()].sort((a, b) => b.elementi - a.elementi).slice(0, 20).map((L) => ({ ...L, lunghezza_m: R2(L.lunghezza_m) })),
       figure_chiuse: chiuse.slice(0, 60).map((e) => { const bb = bbEnt(e); return { ...info(e, et), larghezza_m: R2((bb[2] - bb[0]) * f), altezza_m: R2((bb[3] - bb[1]) * f) }; }),
       ...(chiuse.length > 60 ? { figure_chiuse_totali: chiuse.length } : {}),
+      ...([...gruppi.values()].some((g) => g.numero > 1) ? { figure_uguali: [...gruppi.values()].filter((g) => g.numero > 1).sort((a, b) => b.numero - a.numero).slice(0, 15) } : {}),
       blocchi: [...blocchi.values()].sort((a, b) => b.numero - a.numero),
       quote_m: es.filter((e) => e.mis != null).slice(0, 40).map((e) => R2(e.mis * f)),
       testi: testiIn(es).slice(0, 60),
@@ -84,6 +97,13 @@ function analizza(m, f, n) {
     });
   }
   return o;
+}
+
+// la scala in uso non torna con le quote/superfici scritte nel disegno: l'AI non deve misurare finché l'utente non la corregge
+function avvisoScala(m, f) {
+  const s = controllaScala(m, f);
+  if (!s) return {};
+  return { scala_sospetta: { ...s, cosa_fare: "La scala del disegno sembra sbagliata (" + s.indizi + " dicono che è in " + s.unita_suggerita + ", ma è impostato " + f + " m per unità): tutte le misure in metri qui sono sbagliate di un fattore " + R3(s.metri_per_unita_suggeriti / f) + ". Non misurare e non inserire niente: chiedi all'utente di cliccare «usa " + s.unita_suggerita + "» in basso nel pannello Disegno (oppure scegliere «" + s.unita_suggerita + "» in Unità disegno), poi rileggi." } };
 }
 
 /**
@@ -174,6 +194,7 @@ export function strumentiDisegno({ getC, setC, getModelli, avviso, online = fals
         return JSON.stringify({
           disegni: (c.disegni ?? []).map((x) => ({ id: x.id, nome: x.nome, caricato: !!getModelli()[x.id] })),
           disegno: d.id, nome: d.nome, metri_per_unita: f,
+          ...avvisoScala(m, f),
           layer: [...layer.values()].filter((L) => L.elementi).map((L) => ({ ...L, area_m2: R2(L.area_m2), lunghezza_m: R2(L.lunghezza_m) })).sort((a, b) => b.elementi - a.elementi),
           blocchi: [...blocchi.values()].map((b) => ({ nome: b.nome, numero: b.numero, layer: [...b.layer] })).sort((a, b) => b.numero - a.numero),
           testi: testi.slice(0, 200).map((t) => ({ testo: t.s, layer: m.layers[t.l]?.n })),
@@ -277,7 +298,7 @@ export function strumentiDisegno({ getC, setC, getModelli, avviso, online = fals
     },
     {
       name: "leggi_note_disegno",
-      description: "Legge le note che l'utente ha lasciato sui disegni del computo per indicarti cosa fare (es. un riquadro su una facciata con «cappotto su questa facciata»). Per ogni nota: testo, numero e, per un riquadro, base × altezza in metri, elementi contenuti per layer, figure chiuse con area (es. aperture), blocchi contati, quote e testi; per un punto gli elementi indicati, il locale (figura chiusa) che lo contiene e i testi vicini. Poi esegui quanto chiesto (cerca le voci nel prezzario, usa aggiungi_misure_da_disegno con «nota», o con riquadro_nota per misurare il riquadro stesso; aperture a dedurre con altre_misure.par = -1), spiega all'utente cosa hai misurato e segna la nota come fatta con aggiorna_nota_disegno.",
+      description: "Legge le note che l'utente ha lasciato sui disegni del computo per indicarti cosa fare (es. un riquadro su una facciata con «cappotto su questa facciata»). Per ogni nota: testo, numero e, per un riquadro, base × altezza in metri, elementi contenuti per layer, figure chiuse con area (es. aperture), figure uguali ripetute contate (es. pannelli fotovoltaici disegnati come rettangoli), blocchi contati, quote e testi; per un punto gli elementi indicati, il locale (figura chiusa) che lo contiene e i testi vicini. Se c'è scala_sospetta fermati e chiedi all'utente di correggere l'unità. Poi esegui quanto chiesto (conta gli elementi da figure_uguali o blocchi e usa le loro misure, es. pannelli × area; cerca le voci nel prezzario con più parole chiave, usa aggiungi_misure_da_disegno con «nota», o con riquadro_nota per misurare il riquadro stesso; aperture a dedurre con altre_misure.par = -1), spiega all'utente cosa hai misurato e segna la nota come fatta con aggiorna_nota_disegno.",
       inputSchema: { type: "object", properties: { disegno: { type: "string", description: "id del disegno; se manca, tutti i disegni del computo" }, anche_fatte: { type: "boolean", description: "includi le note già segnate come fatte" } } },
       execute: ({ disegno: id, anche_fatte }) => {
         const c = getC();
@@ -290,7 +311,7 @@ export function strumentiDisegno({ getC, setC, getModelli, avviso, online = fals
           const m = getModelli()[d.id];
           if (!m) { out.push({ disegno: d.id, nome: d.nome, note: note.map((n) => ({ numero: n.num, testo: n.testo, stato: n.stato })), avviso: "disegno non caricato: chiedi all'utente di aprirlo nel pannello Disegno per avere le misure" }); continue; }
           const f = d.f ?? fattoreIniziale(m);
-          out.push({ disegno: d.id, nome: d.nome, metri_per_unita: f, note: note.map((n) => analizza(m, f, n)) });
+          out.push({ disegno: d.id, nome: d.nome, metri_per_unita: f, ...avvisoScala(m, f), note: note.map((n) => analizza(m, f, n)) });
         }
         if (!out.length) return JSON.stringify({ note: [], nota: "nessuna nota " + (anche_fatte ? "" : "aperta ") + "sui disegni del computo: l'utente le aggiunge con lo strumento Nota del pannello Disegno" });
         return JSON.stringify({ disegni: out });

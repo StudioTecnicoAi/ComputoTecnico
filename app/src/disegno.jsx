@@ -4,7 +4,7 @@ import { Visore } from "./visore.js";
 import { fmt, CAMPI } from "./calc.js";
 
 export { UNITA, SCELTE_UNITA, lunghezzaPunti, areaPunti, fattoreIniziale, grezzoDa, applicaRegola } from "./misureDisegno.js";
-import { UNITA, SCELTE_UNITA, lunghezzaPunti, areaPunti, fattoreIniziale, grezzoDa, applicaRegola, entiNelRiquadro } from "./misureDisegno.js";
+import { UNITA, SCELTE_UNITA, lunghezzaPunti, areaPunti, fattoreIniziale, grezzoDa, applicaRegola, entiNelRiquadro, controllaScala } from "./misureDisegno.js";
 const R4 = (v) => Math.round(v * 1e4) / 1e4;
 const R3 = (v) => Math.round(v * 1000) / 1000;
 const UM = { len: "m", area: "m²", n: "cad" };
@@ -256,6 +256,8 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
   const noteAperteN = note.filter((n) => n.stato !== "fatta").length;
 
   const sceltaUnita = SCELTE_UNITA.find(([, v]) => Math.abs(v - f) / v < 1e-9);
+  // la scala in uso non torna con le quote o le superfici scritte nel disegno (es. file in metri dichiarato in mm)
+  const scalaSospetta = useMemo(() => (m && sceltaUnita ? controllaScala(m, f) : null), [m, f, sceltaUnita]);
   const layersUsati = m ? m.layers.map((l, i) => ({ ...l, i })).filter((l) => l.usato) : [];
   const conteggioLayer = useMemo(() => {
     const c = {};
@@ -425,7 +427,12 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
               {SCELTE_UNITA.map(([n]) => <option key={n} value={n}>{n}</option>)}
               {!sceltaUnita && <option value="x">calibrata (1 u = {fmt(f, 5)} m)</option>}
             </select>
-            {m.unita === 0 && <span className="avv-unita" title="Il DWG non dichiara le unità: controlla con una quota nota o usa Calibra scala">unità dedotte</span>}
+            {m.unita === 0 && !scalaSospetta && <span className="avv-unita" title="Il DWG non dichiara le unità: controlla con una quota nota o usa Calibra scala">unità dedotte</span>}
+            {scalaSospetta && (
+              <button className="avv-unita" title={"Secondo " + scalaSospetta.indizi + " il disegno è in " + scalaSospetta.unita_suggerita + ": con l'unità attuale le misure verrebbero sbagliate"} onClick={() => { cambiaFattore(scalaSospetta.metri_per_unita_suggeriti); toast("Unità del disegno: " + scalaSospetta.unita_suggerita); }}>
+                sembra in {scalaSospetta.unita_suggerita}: usa {scalaSospetta.unita_suggerita}
+              </button>
+            )}
           </div>
           {strumento === "cal" && (
             <div className="cal">

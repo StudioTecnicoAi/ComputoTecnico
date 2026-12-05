@@ -211,6 +211,7 @@ textarea.campo{resize:vertical;line-height:1.45}
 .dwg-piede{border-top:1px solid var(--line);padding:8px 12px 10px;display:grid;gap:8px;max-height:46%;overflow:auto}
 .scala{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .avv-unita{font-size:11px;color:var(--rosso);border:1px solid var(--rosso);border-radius:4px;padding:0 5px}
+button.avv-unita{background:none;cursor:pointer;font:inherit;font-size:11px}
 .cal{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px;padding:6px 8px;background:var(--giallo);border-radius:6px}
 .corto{width:84px}
 input.corto{width:90px}
