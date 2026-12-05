@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createRoot } from "react-dom/client";
 import * as K from "./calc.js";
 import { PannelloDisegno, fattoreIniziale, grezzoDa } from "./disegno.jsx";
+import { immagineNota } from "./immagineZona.js";
 import * as LOC from "./locale.js";
 import { Assistente, strumentiMcp } from "./assistente.jsx";
 import { strumentiDisegno } from "./strumentiDisegno.js";
@@ -1547,7 +1548,7 @@ function App() {
     const tools = [
       ...computi,
       ...strumentiMcp({ getC, setC, avviso, sorgente: sorgentePrezzari, prezzari, voceAttiva: () => voceRef.current }),
-      ...strumentiDisegno({ getC, setC, avviso, getModelli: () => modelliRef.current, apri: (p, sost) => apriDaPercorsoRef.current(p, sost) }),
+      ...strumentiDisegno({ getC, setC, avviso, getModelli: () => modelliRef.current, apri: (p, sost) => apriDaPercorsoRef.current(p, sost), immagine: (m, f, n) => immagineNota(m, f, n, { evidenzia: n.h ?? [] }) }),
     ];
     // la descrizione dice che è il programma sul computer, per distinguerlo dal connettore della versione online
     window.ctDesktop.mcp.registra(tools.map(({ name, description, inputSchema }) => ({ name, description: "[ComputoTecnico desktop, programma aperto su questo computer] " + description, inputSchema })));
@@ -1555,6 +1556,8 @@ function App() {
       const t = tools.find((x) => x.name === nome);
       if (!t) throw new Error("strumento sconosciuto: " + nome);
       const r = await t.execute(args ?? {});
+      // { testo, immagini:[{dati, mime}] }: il server MCP le manda all'AI come immagini
+      if (r && typeof r === "object" && typeof r.testo === "string") return { testo: r.testo, immagini: r.immagini ?? [] };
       return typeof r === "string" ? r : JSON.stringify(r);
     });
   }, [prezzari]);

@@ -113,7 +113,11 @@ function avvisoScala(m, f) {
  * apri (solo programma desktop): async (percorso, sostituisci) → { id } del disegno aperto, oppure
  * { cartella, disegni:[percorsi] } se il percorso è una cartella.
  */
-export function strumentiDisegno({ getC, setC, getModelli, avviso, online = false, apri = null }) {
+/**
+ * immagine (solo programma desktop): (m, f, nota) → PNG in base64 della zona della nota, o null.
+ * Con immagine, leggi_note_disegno restituisce { testo, immagini } invece del solo testo.
+ */
+export function strumentiDisegno({ getC, setC, getModelli, avviso, online = false, apri = null, immagine = null }) {
   const APRI = online
     ? "chiedi all'utente di aprire il DWG o DXF nel pannello Disegno di ComputoTecnico online (app.studiotecnico.ai): viene salvato nell'account e poi lo puoi leggere"
     : apri
@@ -298,13 +302,14 @@ export function strumentiDisegno({ getC, setC, getModelli, avviso, online = fals
     },
     {
       name: "leggi_note_disegno",
-      description: "Legge le note che l'utente ha lasciato sui disegni del computo per indicarti cosa fare (es. un riquadro su una facciata con «cappotto su questa facciata»). Per ogni nota: testo, numero e, per un riquadro, base × altezza in metri, elementi contenuti per layer, figure chiuse con area (es. aperture), figure uguali ripetute contate (es. pannelli fotovoltaici disegnati come rettangoli), blocchi contati, quote e testi; per un punto gli elementi indicati, il locale (figura chiusa) che lo contiene e i testi vicini. Se c'è scala_sospetta fermati e chiedi all'utente di correggere l'unità. Poi esegui quanto chiesto (conta gli elementi da figure_uguali o blocchi e usa le loro misure, es. pannelli × area; cerca le voci nel prezzario con più parole chiave, usa aggiungi_misure_da_disegno con «nota», o con riquadro_nota per misurare il riquadro stesso; aperture a dedurre con altre_misure.par = -1), spiega all'utente cosa hai misurato e segna la nota come fatta con aggiorna_nota_disegno.",
+      description: "Legge le note che l'utente ha lasciato sui disegni del computo per indicarti cosa fare (es. un riquadro su una facciata con «cappotto su questa facciata»). Per ogni nota: testo, numero e, per un riquadro, base × altezza in metri, elementi contenuti per layer, figure chiuse con area (es. aperture), figure uguali ripetute contate (es. pannelli fotovoltaici disegnati come rettangoli), blocchi contati, quote e testi; per un punto gli elementi indicati, il locale (figura chiusa) che lo contiene e i testi vicini. Nel programma desktop allega anche un'immagine della zona di ogni nota, per vedere cosa sono gli elementi. Se c'è scala_sospetta fermati e chiedi all'utente di correggere l'unità. Poi esegui quanto chiesto (conta gli elementi da figure_uguali o blocchi e usa le loro misure, es. pannelli × area; cerca le voci nel prezzario con più parole chiave, usa aggiungi_misure_da_disegno con «nota», o con riquadro_nota per misurare il riquadro stesso; aperture a dedurre con altre_misure.par = -1), spiega all'utente cosa hai misurato e segna la nota come fatta con aggiorna_nota_disegno.",
       inputSchema: { type: "object", properties: { disegno: { type: "string", description: "id del disegno; se manca, tutti i disegni del computo" }, anche_fatte: { type: "boolean", description: "includi le note già segnate come fatte" } } },
       execute: ({ disegno: id, anche_fatte }) => {
         const c = getC();
         if (!c) throw new Error("in ComputoTecnico non c'è nessun computo aperto");
         const ds = id ? [disegno(id).d] : c.disegni ?? [];
         const out = [];
+        const immagini = [];
         for (const d of ds) {
           const note = (d.note ?? []).filter((n) => anche_fatte || n.stato !== "fatta");
           if (!note.length) continue;
@@ -312,9 +317,17 @@ export function strumentiDisegno({ getC, setC, getModelli, avviso, online = fals
           if (!m) { out.push({ disegno: d.id, nome: d.nome, note: note.map((n) => ({ numero: n.num, testo: n.testo, stato: n.stato })), avviso: "disegno non caricato: chiedi all'utente di aprirlo nel pannello Disegno per avere le misure" }); continue; }
           const f = d.f ?? fattoreIniziale(m);
           out.push({ disegno: d.id, nome: d.nome, metri_per_unita: f, ...avvisoScala(m, f), note: note.map((n) => analizza(m, f, n)) });
+          // un'immagine per nota (al massimo 6), nell'ordine delle note
+          if (immagine) for (const n of note) {
+            if (immagini.length >= 6) break;
+            let dati = null;
+            try { dati = immagine(m, f, n); } catch { dati = null; }
+            if (dati) { immagini.push({ dati, mime: "image/png" }); out.at(-1).note.find((x) => x.numero === n.num).immagine = "immagine " + immagini.length + " allegata"; }
+          }
         }
         if (!out.length) return JSON.stringify({ note: [], nota: "nessuna nota " + (anche_fatte ? "" : "aperta ") + "sui disegni del computo: l'utente le aggiunge con lo strumento Nota del pannello Disegno" });
-        return JSON.stringify({ disegni: out });
+        const testo = JSON.stringify({ disegni: out, ...(immagini.length ? { immagini: "Allegate le immagini delle zone delle note: il riquadro rosso tratteggiato è la zona indicata dall'utente, attorno c'è un po' di contesto; per una nota a punto il segnaposto rosso numerato. In basso a sinistra la barra di scala. Usale per capire cosa sono gli elementi (pannelli, finestre, porte, copertura…), ma prendi numeri e misure dai dati, non dall'immagine." } : {}) });
+        return immagini.length ? { testo, immagini } : testo;
       },
     },
     {

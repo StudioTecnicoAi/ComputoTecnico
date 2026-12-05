@@ -55,7 +55,13 @@ async function gestisci(m) {
     if (method === "tools/call") {
       try {
         const r = await app({ metodo: "chiama", nome: params?.name, args: params?.arguments ?? {} });
-        return risposta(id, { content: [{ type: "text", text: String(r.risultato ?? "ok") }] });
+        const x = r.risultato;
+        // risultato con immagini (es. zone delle note sul disegno): testo + immagini PNG
+        if (x && typeof x === "object" && typeof x.testo === "string") {
+          const imm = (Array.isArray(x.immagini) ? x.immagini : []).filter((i) => typeof i?.dati === "string" && i.dati.length < 8e6).map((i) => ({ type: "image", data: i.dati, mimeType: i.mime || "image/png" }));
+          return risposta(id, { content: [{ type: "text", text: x.testo }, ...imm] });
+        }
+        return risposta(id, { content: [{ type: "text", text: String(x ?? "ok") }] });
       } catch (e) {
         return risposta(id, { content: [{ type: "text", text: "Errore: " + (e?.message || e) }], isError: true });
       }
