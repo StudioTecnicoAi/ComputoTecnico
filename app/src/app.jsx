@@ -798,6 +798,14 @@ function useWorker(url, opzioni) {
   return [chiama, stato];
 }
 
+// impronta del testo del computo (cyrb53): uguale a quella che calcola il server, per capire se è cambiato altrove
+function impronta(t) {
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < t.length; i++) { const ch = t.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
 const VUOTO = () => ({ tipo: "estimativo", titolo_lavori: "LAVORI A MISURA", intestazione: { oggetto: "Nuovo computo", data: new Date().toLocaleDateString("it-IT") }, imprese: [], voci: [], ordine_capitoli: [...K.CATEGORIE_PREDEFINITE], supercategorie: [], sottocategorie: [], fogli_excel: "categoria" });
 
 function App() {
@@ -882,6 +890,9 @@ function App() {
   const [conto, setConto] = useState(null);
   const contoRef = useRef(null);
   contoRef.current = conto;
+  // un salvataggio alla volta: Ctrl+S durante il salvataggio automatico aspetta che finisca
+  const codaSalva = useRef(Promise.resolve());
+  const ricordaConto = (k) => { contoRef.current = k; setConto(k); };
   const [conflitto, setConflitto] = useState(false); // salvataggio automatico in pausa (modificato altrove)
   const [bozza, setBozza] = useState(null);
   const riprendiBozza = () => {
@@ -943,7 +954,7 @@ function App() {
         }
         const r = await chiediConto("POST", "/api/desktop/computi", { computo: x, totale: K.totale(K.calcola(x)) });
         const nome = x.intestazione?.oggetto || "Computo";
-        setConto({ id: r.id, aggiornato: r.aggiornato, nome }); setConflitto(false);
+        ricordaConto({ id: r.id, aggiornato: r.aggiornato, nome, impronta: impronta(JSON.stringify(x)) }); setConflitto(false);
         setFileNome(nome);
         if (x !== c) applica(() => x);
         setLocale((d) => ({ ...(d ?? {}), id: "locale", nome, json: JSON.stringify(x), aggiornato: new Date().toISOString() }));
@@ -960,8 +971,8 @@ function App() {
         const r = await window.ctDesktop.account.caricaDisegno(modelli[d.id]);
         if (r.ok) x = { ...x, disegni: x.disegni.map((g) => (g.id === d.id ? { ...g, asset: r.dati } : g)) };
       }
-      const r = await chiediConto("PUT", "/api/desktop/computi/" + k.id, { computo: x, totale: K.totale(K.calcola(x)), aggiornato: k.aggiornato, sovrascrivi: !!sovrascrivi });
-      setConto({ ...k, aggiornato: r.aggiornato });
+      const r = await chiediConto("PUT", "/api/desktop/computi/" + k.id, { computo: x, totale: K.totale(K.calcola(x)), aggiornato: k.aggiornato, impronta: k.impronta, sovrascrivi: !!sovrascrivi });
+      ricordaConto({ ...k, aggiornato: r.aggiornato, impronta: impronta(JSON.stringify(x)) });
       setConflitto(false);
       if (x !== c) applica(() => x);
       setLocale((d) => ({ ...(d ?? {}), id: "locale", nome: x.intestazione?.oggetto || k.nome, json: JSON.stringify(x), aggiornato: new Date().toISOString() }));
@@ -978,7 +989,12 @@ function App() {
       return false;
     } finally { setSalvo(false); }
   };
-  const salva = async (conNome, auto) => {
+  const salva = (conNome, auto) => {
+    const p = codaSalva.current.then(() => salvaOra(conNome, auto));
+    codaSalva.current = p.catch(() => {});
+    return p;
+  };
+  const salvaOra = async (conNome, auto) => {
     if (!c) return false;
     if (FILE && conNome !== true && (contoRef.current || (!handleRef.current && !auto && nelConto()))) return salvaConto(auto);
     if (FILE) return salvaLocale(conNome === true, auto);
@@ -1112,7 +1128,7 @@ function App() {
     if (!Array.isArray(v.voci)) throw new Error("il computo dell'account non è valido (manca l'elenco «voci»)");
     delete v._disegni_dati;
     setBozza(null); handleRef.current = null; setAttiva(null); setAperte(new Set()); setModelli({});
-    setConto({ id: r.id, aggiornato: r.aggiornato, nome: r.nome }); setConflitto(false);
+    ricordaConto({ id: r.id, aggiornato: r.aggiornato, nome: r.nome, impronta: impronta(r.json) }); setConflitto(false);
     setFileNome(r.nome);
     ultimo.current = "";
     setLocale({ id: "locale", nome: v.intestazione?.oggetto || r.nome, json: JSON.stringify(v), aggiornato: new Date().toISOString() });
@@ -1797,7 +1813,10 @@ function App() {
                 )}
                 <button className="btn" onClick={annulla} disabled={!s?.past.length} title="Annulla (Ctrl+Z)">↶</button>
                 <button className="btn" onClick={ripeti} disabled={!s?.future.length} title="Ripeti (Ctrl+Y)">↷</button>
-                <button className={"btn" + (daSalvare ? " pieno" : "")} onClick={() => salva()} disabled={salvo || !daSalvare} title="Salva (Ctrl+S)">{salvo ? "Salvo…" : daSalvare ? "Salva" : "Salvato"}</button>
+                <span className="salva-box">
+                  <button className={"btn" + (daSalvare ? " pieno" : "")} onClick={() => salva()} disabled={salvo || !daSalvare} title="Salva (Ctrl+S)">{salvo ? "Salvo…" : daSalvare ? "Salva" : "Salvato"}</button>
+                  <span className={"salva-stato" + (sporco && !puoAuto ? " sporco" : "")}>{sporco ? (puoAuto ? "salvataggio automatico…" : "modifiche non salvate") : ultimoAuto ? "salvato alle " + ultimoAuto.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }) : ""}</span>
+                </span>
                 <span className="export">
                   <span className="lbl">Esporta</span>
                   <button className="btn" onClick={() => esporta("excel")}>Excel</button>
@@ -1822,7 +1841,6 @@ function App() {
                         </select>
                       </label>
                       <button className="btn" onClick={() => setTab("dati")} title="Modifica gli elenchi nella scheda Dati computo">Categorie e imprese</button>
-                      <span className={"stato" + (sporco && !puoAuto ? " sporco" : "")}>{sporco ? (puoAuto ? "Salvataggio automatico…" : "Modifiche non salvate") : ultimoAuto ? "Salvato automaticamente alle " + ultimoAuto.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }) : "Nessuna modifica"}</span>
                     </div>
                   )}
                   <p className="suggerimento">Clicca una voce per aprirla e renderla <b>attiva</b>: le quantità misurate sul disegno vanno in quella voce.</p>
