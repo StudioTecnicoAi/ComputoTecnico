@@ -15,11 +15,84 @@ export const areaPunti = (pt) => {
   return Math.abs(A / 2);
 };
 // fattore metri per unità di disegno, dedotto se il file non lo dice
+// Le unità dichiarate nel file (INSUNITS) spesso sono sbagliate: molti disegni italiani sono fatti in metri
+// su modelli impostati in mm. Prima si guarda cosa dice il disegno stesso (stimaScala), poi il file,
+// poi l'ingombro.
 export function fattoreIniziale(m) {
+  const s = stimaScala(m);
+  if (s) return s.f;
   const u = UNITA[m.unita]?.[1];
   if (u) return u;
   const w = Math.max(m.ext[2] - m.ext[0], m.ext[3] - m.ext[1]);
   return w > 2000 ? 0.001 : w > 300 ? 0.01 : 1;
+}
+
+// metri per unità dedotti dal contenuto del disegno:
+// - quote con il valore scritto in metri con decimali (es. «4.85»): valore / misura grezza della quota;
+// - superfici scritte dentro una figura chiusa (es. «CAMERA 15.37 mq»): √(mq / area grezza).
+// Ogni indizio vota la scala standard più vicina (mm, cm, dm, m, pollici, piedi); serve una maggioranza chiara.
+// Restituisce { f, unita, voti, indizi, fonte } oppure null se il disegno non dice abbastanza.
+const SCALE_STD = [[0.001, "mm"], [0.01, "cm"], [0.1, "dm"], [1, "m"], [0.0254, "pollici"], [0.3048, "piedi"]];
+const pulisciTesto = (s) => String(s ?? "").replace(/\\[A-Za-z][^;\\]*;/g, " ").replace(/\\P/g, " ").replace(/[{}]/g, "").replace(/%%[A-Za-z]/g, "").replace(/\s+/g, " ").trim();
+const numeroIt = (s) => parseFloat(String(s).replace(",", "."));
+function vota(voti, r, fonte) {
+  if (!(r > 0) || !isFinite(r)) return;
+  let best = null, err = Infinity;
+  for (const [f, n] of SCALE_STD) { const e = Math.abs(Math.log(r / f)); if (e < err) { err = e; best = [f, n]; } }
+  if (err > Math.log(1.08)) return; // più dell'8% di scarto: indizio non affidabile (testo sbagliato, quota modificata)
+  const k = best[1];
+  const v = voti.get(k) ?? { f: best[0], unita: k, n: 0, fonti: new Set() };
+  v.n++; v.fonti.add(fonte);
+  voti.set(k, v);
+}
+const cacheScala = new WeakMap();
+export function stimaScala(m) {
+  if (!m?.ents?.length) return null;
+  if (!cacheScala.has(m)) cacheScala.set(m, calcolaScala(m));
+  return cacheScala.get(m);
+}
+function calcolaScala(m) {
+  const voti = new Map();
+  let indizi = 0;
+  // quote: il testo scritto (dal blocco della quota) contro la misura grezza
+  for (const e of m.ents) {
+    if (e.t !== "DIMENSION" || !(e.mis > 0) || !e.tx?.length) continue;
+    const s = pulisciTesto(e.tx.map((t) => t.s).join(" "));
+    const mt = s.match(/^[^\d]*?(\d{1,3}[.,]\d{1,3})(?!\d)/); // solo valori con decimali: in metri (es. 4.85, 0,90)
+    if (!mt) continue;
+    const v = numeroIt(mt[1]);
+    if (!(v > 0) || v > 500) continue;
+    indizi++;
+    vota(voti, v / e.mis, "quote");
+    if (indizi > 400) break;
+  }
+  // superfici scritte dentro una figura chiusa
+  let nSup = 0;
+  for (const e of m.ents) {
+    if (nSup > 60) break;
+    for (const t of e.tx ?? []) {
+      const s = pulisciTesto(t.s);
+      const mt = s.match(/(\d+(?:[.,]\d+)?)\s*(mq|m2|m²)\b/i);
+      if (!mt) continue;
+      const v = numeroIt(mt[1]);
+      if (!(v > 0.5) || v > 100000) continue;
+      const fig = figuraSotto(m, t.x, t.y);
+      if (!fig?.area) continue;
+      nSup++; indizi++;
+      vota(voti, Math.sqrt(v / fig.area), "superfici");
+    }
+  }
+  const tot = [...voti.values()].reduce((a, v) => a + v.n, 0);
+  if (tot < 3) return null;
+  const top = [...voti.values()].sort((a, b) => b.n - a.n)[0];
+  if (top.n < tot * 0.6) return null;
+  return { f: top.f, unita: top.unita, voti: top.n, indizi, fonte: [...top.fonti].join(" e ") };
+}
+// avviso se la scala in uso non torna con quello che dice il disegno (per l'AI e il pannello)
+export function controllaScala(m, f) {
+  const s = stimaScala(m);
+  if (!s || Math.abs(Math.log(f / s.f)) < Math.log(1.08)) return null;
+  return { metri_per_unita_suggeriti: s.f, unita_suggerita: s.unita, indizi: s.voti + " " + s.fonte + " del disegno" };
 }
 // valore grezzo (unità disegno) di una misura collegata, ricalcolato sul modello
 export function grezzoDa(m, dwg) {
