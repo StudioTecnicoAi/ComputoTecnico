@@ -42,7 +42,7 @@ async function gestisci(m) {
   try {
     if (method === "initialize") {
       const v = VERSIONI.includes(params?.protocolVersion) ? params.protocolVersion : VERSIONI[1];
-      return risposta(id, { protocolVersion: v, capabilities: { tools: { listChanged: false } }, serverInfo: { name: "computotecnico-desktop", title: "ComputoTecnico desktop", version: "0.1.8" }, instructions: ISTRUZIONI });
+      return risposta(id, { protocolVersion: v, capabilities: { tools: { listChanged: false } }, serverInfo: { name: "computotecnico-desktop", title: "ComputoTecnico desktop", version: "0.1.9" }, instructions: ISTRUZIONI });
     }
     if (method === "ping") return risposta(id, {});
     if (method === "tools/list") {
