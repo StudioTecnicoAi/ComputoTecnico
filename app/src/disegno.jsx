@@ -28,6 +28,8 @@ const STRUMENTI = [
   ["cal", "Calibra scala", "Clic su due punti di cui conosci la distanza reale, poi inseriscila.", <Icona d="M3 10h14M3 7v6M17 7v6M7 9v2M10 8.5v3M13 9v2" />],
 ];
 
+const NESSUNA = [];
+
 export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lavoro, setDisegni, inserisci, ricollega, ricollegaRiga, annullaRicollega, evidReq, toast, aggiornaCollegate, puoAsset }) {
   const disegni = c?.disegni ?? [];
   const [selD, setSelD] = useState(() => disegni[0]?.id ?? null);
@@ -50,7 +52,7 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
   const [bozza, setBozza] = useState(null); // nota in scrittura {x, y, riquadro?, h?, num?, testo}
   const [noteAperte, setNoteAperte] = useState(false);
   const [notaEvid, setNotaEvid] = useState(null);
-  const note = dSel?.note ?? [];
+  const note = dSel?.note ?? NESSUNA;
   const fileRef = useRef(null);
   const sostituisciRef = useRef(null);
 
@@ -91,10 +93,12 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
   useEffect(() => vRef.current.setAttivo(attivo ? { ...attivo, fermo: false } : finito ? { pt: finito.pt, chiuso: finito.k === "area", conta: finito.k === "n", fermo: true } : cal ? { pt: cal.pt, fermo: cal.pt.length >= 2 } : null), [attivo, finito, cal]);
 
   // misure collegate della voce attiva sul disegno corrente
+  // cambia solo quando cambiano i collegamenti, non a ogni tasto scritto nella voce (eviterebbe di ridisegnare il disegno)
+  const firmaColl = voce && dSel ? JSON.stringify((voce.misure ?? []).map((r) => (r.dwg?.d === dSel.id ? r.dwg : 0))) : "";
   const collegate = useMemo(() => {
     if (!voce || !dSel) return [];
     return (voce.misure ?? []).map((r, j) => ({ r, j })).filter(({ r }) => r.dwg?.d === dSel.id);
-  }, [voce, dSel?.id]);
+  }, [firmaColl, dSel?.id]);
   const [mostra, setMostra] = useState(null);
   useEffect(() => {
     if (!evidReq) return;

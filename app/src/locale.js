@@ -64,16 +64,35 @@ function idb() {
     r.onerror = () => rej(r.error);
   });
 }
+// I disegni della bozza si salvano a parte, una volta sola per disegno: prima si ricopiavano tutti
+// a ogni modifica del computo (con un DWG grande, decine di MB ogni volta).
+const scritti = new Map(); // id disegno -> modello già salvato nella bozza
+const kvGet = (db, k) => new Promise((res) => { const q = db.transaction("kv").objectStore("kv").get(k); q.onsuccess = () => res(q.result ?? null); q.onerror = () => res(null); });
 export async function bozzaLeggi() {
   try {
     const db = await idb();
-    return await new Promise((res) => { const q = db.transaction("kv").objectStore("kv").get("bozza"); q.onsuccess = () => res(q.result ?? null); q.onerror = () => res(null); });
+    const b = await kvGet(db, "bozza");
+    if (b?.disegniId) {
+      b.modelli = {};
+      for (const id of b.disegniId) { const m = await kvGet(db, "bozza-disegno-" + id); if (m) { b.modelli[id] = m; scritti.set(id, m); } }
+      delete b.disegniId;
+    }
+    return b;
   } catch { return null; }
 }
 export async function bozzaScrivi(v) {
   try {
     const db = await idb();
-    await new Promise((res) => { const t = db.transaction("kv", "readwrite"); t.objectStore("kv").put(v, "bozza"); t.oncomplete = res; t.onerror = res; });
+    const { modelli = {}, ...resto } = v;
+    const ids = Object.keys(modelli);
+    await new Promise((res) => {
+      const t = db.transaction("kv", "readwrite");
+      const st = t.objectStore("kv");
+      for (const id of ids) if (scritti.get(id) !== modelli[id]) { st.put(modelli[id], "bozza-disegno-" + id); scritti.set(id, modelli[id]); }
+      for (const id of [...scritti.keys()]) if (!(id in modelli)) { st.delete("bozza-disegno-" + id); scritti.delete(id); }
+      st.put({ ...resto, disegniId: ids }, "bozza");
+      t.oncomplete = res; t.onerror = res;
+    });
   } catch {}
 }
 // salva su file: con «Salva» riscrive lo stesso file se il browser lo consente (Chrome/Edge)

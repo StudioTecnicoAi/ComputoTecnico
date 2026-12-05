@@ -286,10 +286,7 @@ function TabellaMisure({ r, ctx }) {
                     {ctx.ricollega?.vid === r.v.id && ctx.ricollega?.j === j && <div className="perso-azioni ricollega">Seleziona sul disegno gli elementi da collegare a questa riga…</div>}
                   </td>
                   <td className="l">
-                    <select className="campo vedi-sel" value={g.vedi ?? ""} onChange={(e) => applica((x) => K.setMisura(x, i, j, { vedi: e.target.value || undefined }))} aria-label="Vedi voce">
-                      <option value="">—</option>
-                      {prima.map((p) => <option key={p.v.id} value={p.v.id}>{p.n}. {p.v.tariffa}</option>)}
-                    </select>
+                    <SelVedi valore={g.vedi ?? ""} prima={prima} onCambia={(v) => applica((x) => K.setMisura(x, i, j, { vedi: v || undefined }))} />
                   </td>
                   {CAMPI.map(([k]) => {
                     const val = g[k];
@@ -510,6 +507,19 @@ function EditorVoce({ r, ctx }) {
         )}
       </div>
     </div>
+  );
+}
+
+// «Vedi voce»: l'elenco delle voci precedenti si costruisce solo quando si apre il menu
+// (in un computo lungo sono migliaia di opzioni per ogni riga di misura)
+function SelVedi({ valore, prima, onCambia }) {
+  const [tutte, setTutte] = useState(false);
+  const scelta = prima.find((p) => p.v.id === valore);
+  return (
+    <select className="campo vedi-sel" value={valore} onChange={(e) => onCambia(e.target.value)} onPointerDown={() => setTutte(true)} onFocus={() => setTutte(true)} onKeyDown={() => setTutte(true)} aria-label="Vedi voce">
+      <option value="">—</option>
+      {tutte ? prima.map((p) => <option key={p.v.id} value={p.v.id}>{p.n}. {p.v.tariffa}</option>) : valore && <option value={valore}>{scelta ? scelta.n + ". " + scelta.v.tariffa : valore}</option>}
+    </select>
   );
 }
 

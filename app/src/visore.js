@@ -35,11 +35,17 @@ export class Visore {
     this.spazio = false;
     this.box = null;
     this._raf = 0;
+    this._ver = 0; // cambia quando cambia ciò che sta nell'immagine di base (modello, layer visibili)
+    this._base = null; // immagine di base già disegnata: {cv, chiave, s, tx, ty, ...}
+    this._mossa = 0; // ultimo zoom/spostamento: intanto si ingrandisce l'immagine di base, poi si ridisegna nitido
     this._on();
+    // i caratteri arrivano dopo: ridisegna i testi con quelli giusti
+    document.fonts?.ready?.then(() => { this._base = null; this.disegna(); });
   }
   distruggi() {
     this._off?.();
     cancelAnimationFrame(this._raf);
+    clearTimeout(this._tNitido);
   }
   setModello(m) {
     this.m = m;
@@ -47,7 +53,11 @@ export class Visore {
     if (m) this._prepara();
     this.estensione();
   }
-  setVis(v) { this.vis = v; this._gruppi(); this.disegna(); }
+  setVis(v) {
+    // stessi layer visibili (es. subito dopo l'apertura): niente da ricostruire
+    if (v.length === this.vis.length && v.every((x, i) => !x === !this.vis[i])) return;
+    this.vis = v; this._gruppi(); this.disegna();
+  }
   setSel(s) { this.sel = s; this.disegna(); }
   setEvid(e) { this.evid = e || []; this.disegna(); }
   setAttivo(a) { this.attivo = a; this.disegna(); }
@@ -104,20 +114,27 @@ export class Visore {
   _estUtile() {
     const m = this.m;
     if (!m.ents.length) return m.ext;
-    const cs = [];
+    if (this._estM === m) return this._est;
+    // campione di punti in array numerici (ordinamento veloce, niente oggetti da raccogliere)
+    let n = 0;
+    for (const e of m.ents) { const v = e.p[0]?.v; n += v ? Math.ceil(v.length / Math.max(2, (v.length >> 3) & ~1)) : 1; }
+    const xs = new Float64Array(n), ys = new Float64Array(n);
+    let k = 0;
     for (const e of m.ents) {
       const v = e.p[0]?.v;
-      if (v) for (let i = 0; i < v.length; i += Math.max(2, (v.length >> 3) & ~1)) cs.push([v[i], v[i + 1]]);
-      else if (e.tx?.[0]) cs.push([e.tx[0].x, e.tx[0].y]);
+      if (v) for (let i = 0; i < v.length; i += Math.max(2, (v.length >> 3) & ~1)) { xs[k] = v[i]; ys[k++] = v[i + 1]; }
+      else if (e.tx?.[0]) { xs[k] = e.tx[0].x; ys[k++] = e.tx[0].y; }
     }
-    if (cs.length < 20) return m.ext;
-    const xs = cs.map((c) => c[0]).sort((a, b) => a - b), ys = cs.map((c) => c[1]).sort((a, b) => a - b);
-    const q = (a, p) => a[Math.min(a.length - 1, Math.max(0, Math.floor(p * a.length)))];
+    if (k < 20) return m.ext;
+    xs.subarray(0, k).sort(); ys.subarray(0, k).sort();
+    const q = (a, p) => a[Math.min(k - 1, Math.max(0, Math.floor(p * k)))];
     let x0 = q(xs, 0.01), x1 = q(xs, 0.99), y0 = q(ys, 0.01), y1 = q(ys, 0.99);
     const mx = (x1 - x0) * 0.08 || 1, my = (y1 - y0) * 0.08 || 1;
-    return [Math.max(m.ext[0], x0 - mx), Math.max(m.ext[1], y0 - my), Math.min(m.ext[2], x1 + mx), Math.min(m.ext[3], y1 + my)];
+    this._estM = m;
+    return (this._est = [Math.max(m.ext[0], x0 - mx), Math.max(m.ext[1], y0 - my), Math.min(m.ext[2], x1 + mx), Math.min(m.ext[3], y1 + my)]);
   }
   _gruppi() {
+    this._ver++;
     const m = this.m;
     if (!m) return;
     const g = new Map();
@@ -268,23 +285,15 @@ export class Visore {
     return out;
   }
 
-  disegna() {
-    cancelAnimationFrame(this._raf);
-    this._raf = requestAnimationFrame(() => this._disegna());
-  }
-  _disegna() {
-    const cv = this.cv, ctx = this.ctx;
-    const dpr = window.devicePixelRatio || 1;
-    const r = cv.getBoundingClientRect();
-    this.W = r.width; this.H = r.height;
-    if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) {
-      cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
-    }
+  // disegno completo (linee, campiture, testi) nell'immagine di base, fuori dallo schermo
+  _disegnaBase(chiave, dpr) {
+    const b = this._base?.cv?.width === this.cv.width && this._base?.cv?.height === this.cv.height ? this._base.cv : document.createElement("canvas");
+    b.width = this.cv.width; b.height = this.cv.height;
+    const ctx = b.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = "#0F1A2E";
     ctx.fillRect(0, 0, this.W, this.H);
     const m = this.m;
-    if (!m) return;
     const s = this.s;
     const mondo = () => ctx.setTransform(dpr * s, 0, 0, -dpr * s, dpr * this.tx, dpr * this.ty);
     mondo();
@@ -326,6 +335,47 @@ export class Visore {
         ctx.restore();
       }
     }
+    this._base = { cv: b, chiave, ver: this._ver, s: this.s, tx: this.tx, ty: this.ty, W: this.W, H: this.H, dpr };
+  }
+  disegna() {
+    cancelAnimationFrame(this._raf);
+    this._raf = requestAnimationFrame(() => this._disegna());
+  }
+  _disegna() {
+    const cv = this.cv, ctx = this.ctx;
+    const dpr = window.devicePixelRatio || 1;
+    const r = cv.getBoundingClientRect();
+    this.W = r.width; this.H = r.height;
+    if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) {
+      cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+    }
+    const m = this.m;
+    const s = this.s;
+    if (!m) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = "#0F1A2E";
+      ctx.fillRect(0, 0, this.W, this.H);
+      return;
+    }
+    // l'immagine di base si ridisegna solo se cambiano vista, dimensioni o layer: selezione, cursore,
+    // note e misure si disegnano sopra. Durante zoom e spostamenti si ingrandisce quella esistente.
+    const chiave = [s, this.tx, this.ty, cv.width, cv.height, this._ver].join(",");
+    const b = this._base;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (b?.chiave === chiave) ctx.drawImage(b.cv, 0, 0);
+    else if (b && b.ver === this._ver && b.cv.width === cv.width && b.cv.height === cv.height && performance.now() - this._mossa < 160 && s / b.s < 3 && s / b.s > 1 / 3) {
+      ctx.fillStyle = "#0F1A2E";
+      ctx.fillRect(0, 0, cv.width, cv.height);
+      const k = s / b.s;
+      ctx.setTransform(k, 0, 0, k, dpr * (this.tx - k * b.tx), dpr * (this.ty - k * b.ty));
+      ctx.drawImage(b.cv, 0, 0);
+      clearTimeout(this._tNitido);
+      this._tNitido = setTimeout(() => this.disegna(), 180);
+    } else {
+      this._disegnaBase(chiave, dpr);
+      ctx.drawImage(this._base.cv, 0, 0);
+    }
+    const mondo = () => ctx.setTransform(dpr * s, 0, 0, -dpr * s, dpr * this.tx, dpr * this.ty);
     // evidenziazioni (misure collegate)
     const traccia = (handles, col, w, fill) => {
       mondo();
@@ -466,12 +516,14 @@ export class Visore {
         this.s = pinch.s * k;
         this.tx = c[0] - (pinch.c[0] - pinch.tx) * k;
         this.ty = c[1] - (pinch.c[1] - pinch.ty) * k;
+        this._mossa = performance.now();
         this.disegna();
         return;
       }
       if (pan) {
         if (Math.hypot(p[0] - pan.p[0], p[1] - pan.p[1]) > 3) mosso = true;
         this.tx = pan.tx + p[0] - pan.p[0]; this.ty = pan.ty + p[1] - pan.p[1];
+        this._mossa = performance.now();
         this.disegna();
         return;
       }
@@ -533,12 +585,13 @@ export class Visore {
       e.preventDefault();
       const p = pos(e);
       if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY) * 0.5 && e.deltaMode === 0 && Math.abs(e.deltaY) < 40 && Math.abs(e.deltaX) > 0) {
-        this.tx -= e.deltaX; this.ty -= e.deltaY; this.disegna(); return;
+        this.tx -= e.deltaX; this.ty -= e.deltaY; this._mossa = performance.now(); this.disegna(); return;
       }
       const k = Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : e.ctrlKey ? 0.01 : 0.0015));
       this.tx = p[0] - (p[0] - this.tx) * k;
       this.ty = p[1] - (p[1] - this.ty) * k;
       this.s *= k;
+      this._mossa = performance.now();
       this.disegna();
     };
     const dbl = (e) => { if (this.strumento !== "sel" && this.strumento !== "mano" && this.strumento !== "nota") { e.preventDefault(); this.cb.onFine?.(); } };
