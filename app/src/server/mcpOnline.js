@@ -4,6 +4,7 @@
 import * as K from "../calc.js";
 import { REGOLE, riassunto, strumenti } from "../strumenti.js";
 import { strumentiDisegno } from "../strumentiDisegno.js";
+import { pngNota } from "../rasterNota.js";
 
 const VUOTO = () => ({ tipo: "estimativo", titolo_lavori: "LAVORI A MISURA", intestazione: { oggetto: "Nuovo computo", data: new Date().toLocaleDateString("it-IT") }, ordine_capitoli: [...K.CATEGORIE_PREDEFINITE], voci: [] });
 const ID_COMPUTO = { computo: { type: "string", description: "Id del computo su cui lavorare (da elenca_computi)" } };
@@ -30,10 +31,12 @@ export const ELENCO = [
 
 /**
  * Esegue uno strumento.
+ * opzioni.immagini: il chiamante sa inoltrare immagini (server MCP nostro): leggi_note_disegno restituisce allora
+ * { testo, immagini } con il PNG della zona di ogni nota; senza (connettore Base44, solo testo) resta una stringa.
  * archivio: { elenco(), leggi(id) -> {c, nome}, salva(id, c), crea(c) -> id, prezzari() -> [{id,nome}], prezzario(id) -> dati,
  *             disegno(asset) -> modello del disegno salvato dall'app }
  */
-export async function esegui(nome, args = {}, archivio) {
+export async function esegui(nome, args = {}, archivio, opzioni = {}) {
   if (nome === "elenca_computi") return JSON.stringify(await archivio.elenco());
   if (nome === "crea_computo") {
     const c = VUOTO();
@@ -57,7 +60,7 @@ export async function esegui(nome, args = {}, archivio) {
     // le note si leggono su tutti i disegni che ne hanno
     if (nome === "leggi_note_disegno" && !resto.disegno)
       for (const x of ds) if (x.asset && x.note?.length && !modelli[x.id]) modelli[x.id] = await archivio.disegno(x.asset).catch(() => null);
-    const t = strumentiDisegno({ getC: () => c, setC: (y) => { c = y; cambiato = true; }, getModelli: () => modelli, avviso: () => {}, online: true }).find((x) => x.name === nome);
+    const t = strumentiDisegno({ getC: () => c, setC: (y) => { c = y; cambiato = true; }, getModelli: () => modelli, avviso: () => {}, online: true, ...(opzioni.immagini ? { immagine: (m, f, n) => pngNota(m, f, n, { evidenzia: n.h ?? [] }) } : {}) }).find((x) => x.name === nome);
     const r = await t.execute(resto);
     if (cambiato) await archivio.salva(id, c);
     return r;
