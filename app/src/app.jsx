@@ -275,6 +275,7 @@ function TabellaMisure({ r, ctx }) {
                   <td className="l">
                     <div className="desc-dwg">
                       {g.dwg && <button className={"chip-dwg" + (g.dwg.perso ? " perso" : "")} title={(g.dwg.perso ? g.dwg.perso + " elementi non si trovano più nel disegno: il valore è quello dell'ultimo calcolo riuscito. " : "") + "Mostra su " + dn(g.dwg.d) + (g.dwg.regola ? " · regola " + (g.dwg.regola.tipo === "blocco" ? "blocco " + g.dwg.regola.nome : "layer " + g.dwg.regola.layers.join(", ")) : "")} onClick={() => mostraDwg(g.dwg, r.v.id)}><IcoDwg />{g.dwg.perso ? "DWG ⚠" : "DWG"}</button>}
+                      {g.dwg?.pt?.length > 0 && <button className="chip-dwg modifica" title="Modifica la forma sul disegno: sposta, aggiungi o togli vertici e la quantità si aggiorna" aria-label="Modifica sul disegno" onClick={() => ctx.avviaRicollega(r.v.id, j, g.dwg.d)}>✎</button>}
                       <Campo valore={g.desc ?? ""} label="Designazione" onCambia={(t) => applica((x) => K.setMisura(x, i, j, { desc: t }), "md" + i + j)} />
                     </div>
                     {g.dwg?.perso > 0 && (
@@ -284,7 +285,7 @@ function TabellaMisure({ r, ctx }) {
                         <button className="link" onClick={() => applica((x) => K.setMisura(x, i, j, { dwg: undefined }))}>Sciogli collegamento</button>
                       </div>
                     )}
-                    {ctx.ricollega?.vid === r.v.id && ctx.ricollega?.j === j && <div className="perso-azioni ricollega">Seleziona sul disegno gli elementi da collegare a questa riga…</div>}
+                    {ctx.ricollega?.vid === r.v.id && ctx.ricollega?.j === j && <div className="perso-azioni ricollega">{g.dwg?.pt?.length ? "Correggi la forma sul disegno, poi conferma con «Aggiorna la riga»…" : "Seleziona sul disegno gli elementi da collegare a questa riga…"}</div>}
                   </td>
                   <td className="l">
                     <SelVedi valore={g.vedi ?? ""} prima={prima} onCambia={(v) => applica((x) => K.setMisura(x, i, j, { vedi: v || undefined }))} />
@@ -1435,7 +1436,7 @@ function App() {
     if (vecchia?.dwg?.c && vecchia.dwg.c !== riga.dwg.c) patch[vecchia.dwg.c] = undefined;
     applica((x) => K.setMisura(x, r.idx, ricollega.j, patch));
     setRicollega(null);
-    toast("Riga ricollegata al disegno");
+    toast(vecchia?.dwg?.pt && riga.dwg.pt ? "Riga aggiornata dal disegno" : "Riga ricollegata al disegno");
   };
   const inserisci = (righe) => {
     const r = rs.find((x) => x.v.id === attiva);
@@ -1890,7 +1891,7 @@ function App() {
           {pannello === "prezzario" && <PannelloPrezzario prezzari={prezzari} sorgente={sorgentePrezzari} voceAttiva={voceAttiva} catScelta={catScelta} liste={liste} aggiungi={aggiungiDaPrezzario} applicaAttiva={applicaAttiva} iniziaDrag={iniziaDrag} onGestisci={PZ.salva ? () => setGestPz(true) : null} account={invitoAccount} />}
           <div className="destra-corpo" hidden={pannello !== "disegno"}>
           <PannelloDisegno key={doc?.id ?? "x"} c={c} voce={voceAttiva} modelli={modelli} caricaModello={caricaModello} apriFile={apriDisegno} lavoro={lavoro}
-            setDisegni={setDisegni} inserisci={inserisci} ricollega={ricollega && ricollega.vid === attiva ? { ...ricollega, desc: voceAttiva?.misure?.[ricollega.j]?.desc } : null} ricollegaRiga={ricollegaRiga} annullaRicollega={() => setRicollega(null)} evidReq={evidReq} toast={toast} aggiornaCollegate={aggiornaCollegate} puoAsset={FILE || puoAsset} />
+            setDisegni={setDisegni} inserisci={inserisci} ricollega={ricollega && ricollega.vid === attiva ? { ...ricollega, desc: voceAttiva?.misure?.[ricollega.j]?.desc, dwg: voceAttiva?.misure?.[ricollega.j]?.dwg } : null} ricollegaRiga={ricollegaRiga} annullaRicollega={() => setRicollega(null)} evidReq={evidReq} toast={toast} aggiornaCollegate={aggiornaCollegate} puoAsset={FILE || puoAsset} />
           </div>
         </aside>
       </div>

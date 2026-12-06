@@ -4,7 +4,7 @@ import { Visore } from "./visore.js";
 import { fmt, CAMPI } from "./calc.js";
 
 export { UNITA, SCELTE_UNITA, lunghezzaPunti, areaPunti, fattoreIniziale, grezzoDa, applicaRegola } from "./misureDisegno.js";
-import { UNITA, SCELTE_UNITA, lunghezzaPunti, areaPunti, fattoreIniziale, grezzoDa, applicaRegola, entiNelRiquadro, controllaScala } from "./misureDisegno.js";
+import { UNITA, SCELTE_UNITA, lunghezzaPunti, areaPunti, fattoreIniziale, grezzoDa, applicaRegola, entiNelRiquadro, controllaScala, togliVertice, minimoPunti, arrotondaPunti, contorno } from "./misureDisegno.js";
 const R4 = (v) => Math.round(v * 1e4) / 1e4;
 const R3 = (v) => Math.round(v * 1000) / 1000;
 const UM = { len: "m", area: "m²", n: "cad" };
@@ -21,9 +21,9 @@ function Icona({ d, t }) {
 const STRUMENTI = [
   ["sel", "Seleziona", "Clic su un elemento (Maiusc per aggiungere), trascina per selezionare un'area. Clic dentro una stanza o un retino prende l'area chiusa più piccola.", <Icona d="M4 3l11 6-5 1.5L8 16z" />],
   ["mano", "Sposta", "Trascina per spostare la vista (oppure tieni premuto Spazio, o usa il tasto centrale).", <Icona d="M7 9V4.5a1.2 1.2 0 012.4 0V9m0-1V3.5a1.2 1.2 0 012.4 0V9m0-.5V5a1.2 1.2 0 012.4 0v6c0 3-2 5.5-5 5.5S5 15 4 13l-1.2-2.6a1.2 1.2 0 012-1.2L7 11" />],
-  ["len", "Lunghezza", "Clic sui punti (con aggancio a estremi e punti medi; Alt per disattivarlo). Doppio clic o Invio per chiudere, Backspace toglie l'ultimo punto.", <Icona d="M3 15L9 6l4 6 4-8" />],
-  ["area", "Area", "Clic sui vertici del poligono. Doppio clic o Invio per chiudere.", <Icona d="M4 15l2-10 9 2 1 8z" />],
-  ["n", "Conteggio", "Clic su ogni elemento da contare. Invio per chiudere.", <Icona d="M6 6.5a1.6 1.6 0 110 .1M14 6.5a1.6 1.6 0 110 .1M10 13.5a1.6 1.6 0 110 .1" />],
+  ["len", "Lunghezza", "Clic sui punti (aggancio a estremi, intersezioni, punti medi e linee; Alt lo disattiva, Maiusc per l'orto). Tasto destro, doppio clic o Invio per chiudere, Backspace toglie l'ultimo punto. Poi trascina i vertici per correggere.", <Icona d="M3 15L9 6l4 6 4-8" />],
+  ["area", "Area", "Clic sui vertici del poligono (Maiusc per l'orto). Tasto destro, doppio clic o Invio per chiudere. Poi trascina i vertici, trascina il «+» a metà lato per aggiungerne uno (tasto destro sul «+» per farne un arco), doppio clic o tasto destro su un vertice per toglierlo.", <Icona d="M4 15l2-10 9 2 1 8z" />],
+  ["n", "Conteggio", "Clic su ogni elemento da contare. Tasto destro o Invio per chiudere. I punti si possono trascinare o togliere con doppio clic.", <Icona d="M6 6.5a1.6 1.6 0 110 .1M14 6.5a1.6 1.6 0 110 .1M10 13.5a1.6 1.6 0 110 .1" />],
   ["nota", "Nota", "Nota per l'AI: clic su un punto o un elemento, oppure trascina un riquadro su una zona (es. una facciata) e scrivi cosa fare. Poi in chat chiedi all'AI di guardare le note sul disegno.", <Icona d="M4 4h12v9H9l-4 3v-3H4z" />],
   ["cal", "Calibra scala", "Clic su due punti di cui conosci la distanza reale, poi inseriscila.", <Icona d="M3 10h14M3 7v6M17 7v6M7 9v2M10 8.5v3M13 9v2" />],
 ];
@@ -42,7 +42,7 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
   const [sel, setSel] = useState([]);
   const [regola, setRegola] = useState(null);
   const [attivo, setAttivo] = useState(null); // {pt, chiuso, conta, k}
-  const [finito, setFinito] = useState(null); // {k, pt}
+  const [finito, setFinito] = useState(null); // {k, pt, id}: misura chiusa, con i vertici ancora modificabili
   const [vis, setVis] = useState([]);
   const [layerAperti, setLayerAperti] = useState(false);
   const [coord, setCoord] = useState(null);
@@ -76,6 +76,8 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
       onMove: (p) => setCoord(p),
       onNota: (b) => setBozza({ ...b, testo: "" }),
       onClickNota: (num) => { setNoteAperte(true); setLayerAperti(false); setNotaEvid(num); },
+      onVertici: (pt, fermo) => (fermo ? setFinito((x) => (x ? { ...x, pt } : x)) : setAttivo((a) => (a ? { ...a, pt } : a))),
+      onTogliVertice: (i, fermo) => togliVerticeRef.current(i, fermo),
     });
     vRef.current = v;
     return () => v.distruggi();
@@ -90,7 +92,14 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
   useEffect(() => vRef.current.setSel(new Set(sel)), [sel]);
   useEffect(() => vRef.current.setStrumento(strumento), [strumento]);
   useEffect(() => vRef.current.setNote(note, notaEvid), [note, notaEvid]);
-  useEffect(() => vRef.current.setAttivo(attivo ? { ...attivo, fermo: false } : finito ? { pt: finito.pt, chiuso: finito.k === "area", conta: finito.k === "n", fermo: true } : cal ? { pt: cal.pt, fermo: cal.pt.length >= 2 } : null), [attivo, finito, cal]);
+  useEffect(() => vRef.current.setAttivo(attivo ? { ...attivo, fermo: false, modificabile: true } : finito ? { pt: finito.pt, chiuso: finito.k === "area", conta: finito.k === "n", fermo: true, modificabile: true } : cal ? { pt: cal.pt, fermo: cal.pt.length >= 2 } : null), [attivo, finito, cal]);
+  const togliVerticeRef = useRef();
+  togliVerticeRef.current = (i, fermo) => {
+    if (!fermo) { setAttivo((a) => (a && a.pt.length > 1 ? { ...a, pt: a.pt.filter((_, j) => j !== i) } : null)); return; }
+    if (!finito) return;
+    if (finito.pt.length <= minimoPunti(finito.k)) { toast(finito.k === "area" ? "Un'area ha almeno 3 vertici" : finito.k === "len" ? "Una lunghezza ha almeno 2 punti" : "Serve almeno un punto"); return; }
+    setFinito({ ...finito, pt: togliVertice(finito.pt, i, finito.k) });
+  };
 
   // misure collegate della voce attiva sul disegno corrente
   // cambia solo quando cambiano i collegamenti, non a ogni tasto scritto nella voce (eviterebbe di ridisegnare il disegno)
@@ -119,8 +128,19 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
     const d = mostra.dwg;
     const hs = d.regola ? applicaRegola(m, d.regola) : d.h;
     const v = vRef.current;
-    setTimeout(() => v.zoomSu(v.bbDi(hs, d.pt)), 30);
+    setTimeout(() => v.zoomSu(v.bbDi(hs, d.pt && contorno(d.pt, d.k === "area"))), 30);
   }, [mostra, m]);
+  // «Modifica sul disegno» di una riga misurata a mano: si riapre la sua forma con i vertici modificabili
+  const formaDaModificare = ricollega?.dwg?.pt?.length ? ricollega.dwg : null;
+  const chiaveRic = ricollega ? ricollega.vid + ":" + ricollega.j : "";
+  useEffect(() => {
+    const d = formaDaModificare;
+    if (!d || !m || d.d !== dSel?.id) return;
+    setStrumento(d.k); setAttivo(null); setSel([]); setMostra(null); setCal(null);
+    setFinito({ k: d.k, pt: d.pt.map((p) => [...p]), id: Date.now() });
+    const v = vRef.current;
+    setTimeout(() => v.zoomSu(v.bbDi([], contorno(d.pt, d.k === "area"))), 30);
+  }, [chiaveRic, m, dSel?.id]);
 
   const onPuntoRef = useRef();
   onPuntoRef.current = (p) => {
@@ -139,7 +159,7 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
     setAttivo((a) => {
       if (!a) return null;
       const minimo = a.k === "area" ? 3 : a.k === "len" ? 2 : 1;
-      if (a.pt.length >= minimo) setFinito({ k: a.k, pt: a.pt });
+      if (a.pt.length >= minimo) setFinito({ k: a.k, pt: a.pt, id: Date.now() });
       return null;
     });
   };
@@ -411,9 +431,10 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
           <div className="misura-viva">
             <b>{NOMI[attivo.k]}</b>{" "}
             <span className="mono">
-              {attivo.k === "n" ? attivo.pt.length + " cad" : attivo.k === "area" ? fmt(areaPunti(attivo.pt) * f * f, 2) + " m²" : fmt(lunghezzaPunti(attivo.pt) * f, 2) + " m"}
+              {attivo.k === "n" ? attivo.pt.length + " cad" : attivo.k === "area" ? fmt(areaPunti(coord ? [...attivo.pt, coord] : attivo.pt) * f * f, 2) + " m²" : fmt(lunghezzaPunti(coord ? [...attivo.pt, coord] : attivo.pt) * f, 2) + " m"}
             </span>
-            <span className="aiuto">Invio o doppio clic per chiudere · Backspace annulla un punto · Esc esce</span>
+            {attivo.k !== "n" && coord && attivo.pt.length > 0 && <span className="mono tratto">tratto {fmt(Math.hypot(coord[0] - attivo.pt.at(-1)[0], coord[1] - attivo.pt.at(-1)[1]) * f, 2)} m</span>}
+            <span className="aiuto">Tasto destro, Invio o doppio clic per chiudere · Backspace annulla un punto · Maiusc orto · Alt senza aggancio · Esc esce</span>
             <button className="btn pieno" onClick={() => fineRef.current()}>Chiudi misura</button>
           </div>
         )}
@@ -449,11 +470,15 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
           )}
           {ricollega && (
             <div className="cal ricollega-banner">
-              <span>Ricollega la riga «{ricollega.desc || "senza descrizione"}»: seleziona sul disegno gli elementi giusti (o misura a mano), poi conferma qui sotto.</span>
+              {formaDaModificare ? (
+                <span>Modifica la riga «{ricollega.desc || "senza descrizione"}»: trascina i vertici, trascina il «+» a metà lato per aggiungerne uno o tasto destro sul «+» per farne un arco, doppio clic su un vertice per toglierlo, poi conferma qui sotto.</span>
+              ) : (
+                <span>Ricollega la riga «{ricollega.desc || "senza descrizione"}»: seleziona sul disegno gli elementi giusti (o misura a mano), poi conferma qui sotto.</span>
+              )}
               <button className="btn" onClick={annullaRicollega}>Annulla</button>
             </div>
           )}
-          {sorgente && <Inserimento ricollega={ricollega} ricollegaRiga={ricollegaRiga} key={(finito ? "m" + finito.pt.length + finito.k : "s") + sel.join(",").slice(0, 200)} sorgente={sorgente} riep={riep} sel={sel} regola={regola} f={f} m={m} dSel={dSel} voce={voce} inserisci={inserisci} annulla={() => { setFinito(null); setSel([]); setRegola(null); }} selLayer={selLayer} selBlocco={selBlocco} selStessoTipo={selStessoTipo} notaSu={notaSuSelezione} />}
+          {sorgente && <Inserimento ricollega={ricollega} ricollegaRiga={ricollegaRiga} key={finito ? "m" + finito.id : "s" + sel.join(",").slice(0, 200)} colIniz={formaDaModificare && finito?.k === formaDaModificare.k ? formaDaModificare.c : null} modificaForma={!!formaDaModificare} sorgente={sorgente} riep={riep} sel={sel} regola={regola} f={f} m={m} dSel={dSel} voce={voce} inserisci={inserisci} annulla={() => { setFinito(null); setSel([]); setRegola(null); }} selLayer={selLayer} selBlocco={selBlocco} selStessoTipo={selStessoTipo} notaSu={notaSuSelezione} />}
           {!sorgente && strumento !== "cal" && (
             <p className="aiuto">
               {strumento === "sel" ? "Seleziona elementi del disegno per leggerne lunghezza, area e numero, poi inseriscili nella voce attiva." : STRUMENTI.find((s) => s[0] === strumento)?.[2]}
@@ -472,14 +497,14 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
   );
 }
 
-function Inserimento({ ricollega, ricollegaRiga, sorgente, riep, sel, regola, f, m, dSel, voce, inserisci, annulla, selLayer, selBlocco, selStessoTipo, notaSu }) {
+function Inserimento({ ricollega, ricollegaRiga, colIniz, modificaForma, sorgente, riep, sel, regola, f, m, dSel, voce, inserisci, annulla, selLayer, selBlocco, selStessoTipo, notaSu }) {
   const man = sorgente.tipo === "man";
   const disponibili = man ? [sorgente.k] : [riep.len > 0 && "len", riep.nArea > 0 && "area", "n"].filter(Boolean);
   const pred = man ? sorgente.k : riep.blocchi.length && riep.blocchi.length === new Set(riep.es.map((e) => e.t)).size && riep.es.every((e) => e.blk) ? "n" : riep.nArea === riep.es.length && riep.nArea ? "area" : riep.len > 0 ? "len" : "n";
   const [k, setK] = useState(pred);
   const [perElem, setPerElem] = useState(false);
   const colPred = (kk) => (kk === "n" ? "par" : "lung");
-  const [col, setCol] = useState(colPred(pred));
+  const [col, setCol] = useState(colIniz ?? colPred(pred));
   const [extra, setExtra] = useState({ par: "", lung: "", larg: "", h: "" });
   const descPred = () => {
     if (man) return (k === "len" ? "Lunghezza misurata" : k === "area" ? "Area misurata" : "Conteggio") + " su " + dSel.nome;
@@ -509,12 +534,12 @@ function Inserimento({ ricollega, ricollegaRiga, sorgente, riep, sel, regola, f,
     const regolaOk = !man && !perElem && regola;
     let righe;
     if (ricollega) {
-      const r = man ? riga(desc, grezzo, { pt: sorgente.pt.map(([x, y]) => [Math.round(x * 1e4) / 1e4, Math.round(y * 1e4) / 1e4]) }) : riga(desc, grezzo, { h: usate.map((e) => e.h), ...(regolaOk ? { regola } : {}) });
+      const r = man ? riga(desc, grezzo, { pt: arrotondaPunti(sorgente.pt) }) : riga(desc, grezzo, { h: usate.map((e) => e.h), ...(regolaOk ? { regola } : {}) });
       ricollegaRiga(r);
       annulla();
       return;
     }
-    if (man) righe = [riga(desc, grezzo, { pt: sorgente.pt.map(([x, y]) => [Math.round(x * 1e4) / 1e4, Math.round(y * 1e4) / 1e4]) })];
+    if (man) righe = [riga(desc, grezzo, { pt: arrotondaPunti(sorgente.pt) })];
     else if (perElem && usate.length > 1) {
       righe = usate.map((e, i) => riga(desc + " – " + (i + 1), k === "len" ? e.len : k === "area" ? e.area : 1, { h: [e.h] }));
     } else righe = [riga(desc, grezzo, { h: usate.map((e) => e.h), ...(regolaOk ? { regola } : {}) })];
@@ -537,6 +562,7 @@ function Inserimento({ ricollega, ricollegaRiga, sorgente, riep, sel, regola, f,
           </>
         )}
         {man && <span><b>{NOMI[k]}</b> misurata · {sorgente.pt.length} punti</span>}
+        {man && <span className="ins-tipi">{k === "n" ? "Trascina un punto per spostarlo, doppio clic per toglierlo" : "Trascina i vertici per correggere · «+» a metà lato aggiunge un vertice, tasto destro sul «+» lo trasforma in arco (trascina per curvarlo) · doppio clic, tasto destro o Canc toglie un vertice"}</span>}
         {regola && !man && <span className="regola" title="Se carichi una nuova versione del disegno, la selezione viene rifatta con la stessa regola">regola: {regola.tipo === "blocco" ? "blocco " + regola.nome : "layer " + regola.layers.join(", ") + (regola.tipi ? " (stesso tipo)" : "")}</span>}
         {!man && (
           <span className="ins-simili">
@@ -579,7 +605,7 @@ function Inserimento({ ricollega, ricollegaRiga, sorgente, riep, sel, regola, f,
         )}
         <div className="ins-azioni">
           <button className="btn pieno" disabled={!voce || (!man && !usate.length)} onClick={vai}>
-            {ricollega ? `Ricollega la riga: ${fmt(valore, k === "n" ? 0 : 2)} ${UM[k]}` : voce ? `Inserisci ${fmt(valore, k === "n" ? 0 : 2)} ${UM[k]} nella voce ${voce._n}` : "Scegli prima una voce"}
+            {ricollega ? `${modificaForma && man ? "Aggiorna" : "Ricollega"} la riga: ${fmt(valore, k === "n" ? 0 : 2)} ${UM[k]}` : voce ? `Inserisci ${fmt(valore, k === "n" ? 0 : 2)} ${UM[k]} nella voce ${voce._n}` : "Scegli prima una voce"}
           </button>
           <button className="btn" onClick={annulla}>Annulla</button>
         </div>

@@ -1,5 +1,11 @@
 // Visualizzatore 2D su canvas del modello compatto (vedi converti.js)
 // Pan: trascina con tasto centrale/destro, oppure con lo strumento Mano o tenendo Spazio. Zoom: rotella.
+// Misure: aggancio a estremi, intersezioni, punti medi, punto più vicino e vertici della misura (Alt lo
+// disattiva), orto con Maiusc, tasto destro (o doppio clic, o Invio) per chiudere. I vertici della misura si trascinano; «+» a metà lato aggiunge un vertice,
+// doppio clic, tasto destro o Canc lo toglie. Tasto destro sul «+» trasforma il lato in arco (e lo
+// raddrizza); la maniglia di un arco, o il «+» trascinato con Ctrl, ne cambia la curvatura.
+import { intersezioneSegmenti, piuVicinoSuSegmento, orto, medioLato, bulgeDaPunto, contorno } from "./misureDisegno.js";
+const NOMI_AGGANCIO = { fine: "estremo", medio: "punto medio", inter: "intersezione", vicino: "sulla linea", vertice: "vertice misura" };
 const dist2Seg = (px, py, ax, ay, bx, by) => {
   const dx = bx - ax, dy = by - ay;
   const l = dx * dx + dy * dy;
@@ -246,30 +252,99 @@ export class Visore {
     const c = this.cella;
     let best = null, bd = tol * tol;
     const i0 = Math.floor((x - tol) / c), i1 = Math.floor((x + tol) / c), j0 = Math.floor((y - tol) / c), j1 = Math.floor((y + tol) / c);
-    if ((i1 - i0) * (j1 - j0) > 2500) return null;
     const prova = (qx, qy, tipo) => { const d = (qx - x) ** 2 + (qy - y) ** 2; if (d < bd) { bd = d; best = { p: [qx, qy], tipo }; } };
+    // vertici della misura in corso o in modifica (per chiudere sul primo punto o allinearsi)
+    const pt = this.attivo?.pt ?? [];
+    pt.forEach(([qx, qy], i) => { if (i !== this.trascina?.i) prova(qx, qy, "vertice"); });
+    if ((i1 - i0) * (j1 - j0) > 2500) return best;
+    // segmenti visibili vicini al cursore (la griglia ripete lo stesso segmento in più celle)
+    const segs = [];
+    const visti = new Set();
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
       const a = this.griglia.get(this._key(i, j));
       if (!a) continue;
       for (let k = 0; k < a.length; k += 5) {
         if (!this.vis[this.m.ents[a[k]].l]) continue;
-        prova(a[k + 1], a[k + 2], "fine");
-        prova(a[k + 3], a[k + 4], "fine");
+        const ch = a[k + 1] + "," + a[k + 2] + "," + a[k + 3] + "," + a[k + 4];
+        if (visti.has(ch)) continue;
+        visti.add(ch);
+        segs.push(a[k + 1], a[k + 2], a[k + 3], a[k + 4]);
       }
     }
-    if (!best) {
-      bd = (tol * 0.6) ** 2;
-      for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
-        const a = this.griglia.get(this._key(i, j));
-        if (!a) continue;
-        for (let k = 0; k < a.length; k += 5) {
-          if (!this.vis[this.m.ents[a[k]].l]) continue;
-          const ax = a[k + 1], ay = a[k + 2], bx = a[k + 3], by = a[k + 4];
-          prova((ax + bx) / 2, (ay + by) / 2, "medio");
-        }
-      }
+    for (let k = 0; k < segs.length; k += 4) { prova(segs[k], segs[k + 1], "fine"); prova(segs[k + 2], segs[k + 3], "fine"); }
+    if (best) return best;
+    // intersezioni tra linee (fino a 150 segmenti vicini: oltre è un retino fitto, non serve)
+    const n = Math.min(segs.length, 600);
+    for (let a = 0; a < n; a += 4) for (let b = a + 4; b < n; b += 4) {
+      const q = intersezioneSegmenti(segs[a], segs[a + 1], segs[a + 2], segs[a + 3], segs[b], segs[b + 1], segs[b + 2], segs[b + 3]);
+      if (q) prova(q[0], q[1], "inter");
     }
+    if (best) return best;
+    bd = (tol * 0.6) ** 2;
+    for (let k = 0; k < segs.length; k += 4) prova((segs[k] + segs[k + 2]) / 2, (segs[k + 1] + segs[k + 3]) / 2, "medio");
+    if (best) return best;
+    bd = (tol * 0.5) ** 2;
+    for (let k = 0; k < segs.length; k += 4) { const q = piuVicinoSuSegmento(x, y, segs[k], segs[k + 1], segs[k + 2], segs[k + 3]); prova(q[0], q[1], "vicino"); }
     return best;
+  }
+  // punto da usare sotto il cursore: aggancio (Alt lo toglie) e orto (Maiusc) rispetto al punto precedente
+  _punto(px, py, e) {
+    const sn = e.altKey ? null : this.agganci(px, py);
+    let p = sn ? sn.p : this.aMondo(px, py);
+    const rif = this._rifOrto();
+    const o = !!(e.shiftKey && rif);
+    if (o) p = orto(rif, p);
+    return { p, snap: sn, orto: o };
+  }
+  // punto di riferimento per l'orto: l'ultimo punto della misura in corso, o il vertice prima di quello trascinato
+  _rifOrto() {
+    const a = this.attivo;
+    if (!a?.pt?.length || a.conta) return null;
+    if (this.trascina) {
+      if (this.trascina.arco != null) return null;
+      const i = this.trascina.i;
+      if (i > 0) return a.pt[i - 1];
+      return a.chiuso && a.pt.length > 2 ? a.pt.at(-1) : a.pt[1] ?? null;
+    }
+    return a.fermo ? null : a.pt.at(-1);
+  }
+  // lato i: da dritto ad arco (un quarto di cerchio verso l'esterno della figura) o di nuovo dritto
+  _arcoLato(i) {
+    const a = this.attivo;
+    if (!a?.pt?.[i]) return;
+    const pt = a.pt.slice();
+    const p = pt[i];
+    if (p[2]) pt[i] = [p[0], p[1]];
+    else {
+      let A = 0;
+      for (let k = 0, j = pt.length - 1; k < pt.length; j = k++) A += (pt[j][0] + pt[k][0]) * (pt[k][1] - pt[j][1]);
+      pt[i] = [p[0], p[1], (a.chiuso && A < 0 ? -1 : 1) * Math.tan(Math.PI / 8)];
+    }
+    this.attivo = { ...a, pt };
+    this.cb.onVertici?.(pt, !!a.fermo);
+    this.disegna();
+  }
+  // indice del vertice della misura modificabile sotto il punto dello schermo
+  verticeSotto(px, py) {
+    const a = this.attivo;
+    if (!a?.modificabile) return null;
+    let best = null, bd = 9 * 9;
+    a.pt.forEach(([x, y], i) => { const [sx, sy] = this.aSchermo(x, y); const d = (sx - px) ** 2 + (sy - py) ** 2; if (d < bd) { bd = d; best = i; } });
+    return best;
+  }
+  // lati della misura chiusa: indice del lato il cui «+» a metà è sotto il punto dello schermo
+  medioSotto(px, py) {
+    const a = this.attivo;
+    if (!a?.modificabile || !a.fermo || a.conta) return null;
+    const n = a.pt.length, lati = a.chiuso && n > 2 ? n : n - 1;
+    for (let i = 0; i < lati; i++) {
+      const p = a.pt[i], q = a.pt[(i + 1) % n];
+      const [sx, sy] = this.aSchermo(...medioLato(p, q, p[2]));
+      const [ax, ay] = this.aSchermo(p[0], p[1]), [bx, by] = this.aSchermo(q[0], q[1]);
+      if (Math.hypot(bx - ax, by - ay) < 28) continue; // lato troppo corto sullo schermo: niente «+»
+      if ((sx - px) ** 2 + (sy - py) ** 2 < 8 * 8) return i;
+    }
+    return null;
   }
   nelRiquadro(a, b, interseca) {
     const [x0, y0] = this.aMondo(Math.min(a[0], b[0]), Math.max(a[1], b[1]));
@@ -414,7 +489,7 @@ export class Visore {
         return;
       }
       ctx.beginPath();
-      pt.forEach(([x, y], i) => { const [a, b] = this.aSchermo(x, y); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); });
+      contorno(pt, chiuso).forEach(([x, y], i) => { const [a, b] = this.aSchermo(x, y); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); });
       if (chiuso) { ctx.closePath(); ctx.globalAlpha = 0.18; ctx.fill(); ctx.globalAlpha = 1; }
       ctx.stroke();
       pt.forEach(([x, y]) => { const [a, b] = this.aSchermo(x, y); ctx.fillRect(a - 2.5, b - 2.5, 5, 5); });
@@ -449,17 +524,55 @@ export class Visore {
     }
     // misura in corso
     if (this.attivo) {
-      const pt = [...this.attivo.pt];
-      if (this.cursore && !this.attivo.conta && !this.attivo.fermo) pt.push(this.snap?.p ?? this.cursore);
-      puntiDi(pt, this.attivo.chiuso && pt.length > 2, this.attivo.conta, "#ff4fd8", 2);
+      const a = this.attivo;
+      const pt = [...a.pt];
+      if (this.punto && !a.conta && !a.fermo && !this.trascina) pt.push(this.punto);
+      puntiDi(pt, a.chiuso && pt.length > 2, a.conta, "#ff4fd8", 2);
+      // maniglie: vertici da trascinare e «+» a metà dei lati
+      if (a.modificabile && a.fermo) {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const n = a.pt.length, lati = a.conta ? 0 : a.chiuso && n > 2 ? n : n - 1;
+        for (let i = 0; i < lati; i++) {
+          const p = a.pt[i], q = a.pt[(i + 1) % n];
+          const [ax, ay] = this.aSchermo(p[0], p[1]), [bx, by] = this.aSchermo(q[0], q[1]);
+          if (Math.hypot(bx - ax, by - ay) < 28) continue;
+          const [mx, my] = this.aSchermo(...medioLato(p, q, p[2])), ev = this.sotto?.medio === i || this.trascina?.arco === i;
+          ctx.fillStyle = ev ? "#ff4fd8" : "#0F1A2E"; ctx.strokeStyle = "#ff4fd8"; ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.arc(mx, my, ev ? 6 : 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = ev ? "#fff" : "#ff4fd8"; ctx.beginPath();
+          if (p[2]) ctx.arc(mx, my + 3, 3.5, Math.PI * 1.15, Math.PI * 1.85); // lato ad arco: maniglia della curvatura
+          else { ctx.moveTo(mx - 3, my); ctx.lineTo(mx + 3, my); ctx.moveTo(mx, my - 3); ctx.lineTo(mx, my + 3); }
+          ctx.stroke();
+        }
+        a.pt.forEach(([x, y], i) => {
+          const [sx, sy] = this.aSchermo(x, y), ev = this.sotto?.vertice === i || this.trascina?.i === i;
+          const r = ev ? 6 : 4.5;
+          ctx.fillStyle = ev ? "#ff4fd8" : "#fff"; ctx.strokeStyle = "#ff4fd8"; ctx.lineWidth = 1.6;
+          ctx.fillRect(sx - r, sy - r, 2 * r, 2 * r); ctx.strokeRect(sx - r, sy - r, 2 * r, 2 * r);
+        });
+      }
     }
-    // aggancio
+    // aggancio (con il nome) e orto
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (this.snap && this.strumento !== "sel" && this.strumento !== "mano") {
       const [a, b] = this.aSchermo(...this.snap.p);
       ctx.strokeStyle = "#5dff7a"; ctx.lineWidth = 1.6;
-      if (this.snap.tipo === "fine") ctx.strokeRect(a - 6, b - 6, 12, 12);
-      else { ctx.beginPath(); ctx.moveTo(a, b - 7); ctx.lineTo(a + 7, b + 6); ctx.lineTo(a - 7, b + 6); ctx.closePath(); ctx.stroke(); }
+      const t = this.snap.tipo;
+      ctx.beginPath();
+      if (t === "fine" || t === "vertice") ctx.rect(a - 6, b - 6, 12, 12);
+      else if (t === "inter") { ctx.moveTo(a - 6, b - 6); ctx.lineTo(a + 6, b + 6); ctx.moveTo(a + 6, b - 6); ctx.lineTo(a - 6, b + 6); }
+      else if (t === "vicino") { ctx.moveTo(a - 6, b - 6); ctx.lineTo(a + 6, b - 6); ctx.lineTo(a - 6, b + 6); ctx.lineTo(a + 6, b + 6); ctx.closePath(); }
+      else { ctx.moveTo(a, b - 7); ctx.lineTo(a + 7, b + 6); ctx.lineTo(a - 7, b + 6); ctx.closePath(); }
+      ctx.stroke();
+    }
+    if ((this.snap || this.orto) && this.punto && this.strumento !== "sel" && this.strumento !== "mano") {
+      const [a, b] = this.aSchermo(...this.punto);
+      const testo = [this.snap && NOMI_AGGANCIO[this.snap.tipo], this.orto && "orto"].filter(Boolean).join(" · ");
+      ctx.font = "600 10.5px 'IBM Plex Sans', sans-serif"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      const w = ctx.measureText(testo).width + 8;
+      ctx.fillStyle = "rgba(15,26,46,.85)"; ctx.fillRect(a + 10, b + 9, w, 16);
+      ctx.fillStyle = "#5dff7a"; ctx.fillText(testo, a + 14, b + 17);
+      ctx.textBaseline = "alphabetic";
     }
     if (this.box && this.strumento === "nota") {
       const [a, b] = this.box;
@@ -497,8 +610,19 @@ export class Visore {
       }
       const p = pos(e);
       mosso = false;
+      // maniglie della misura: tasto destro su un vertice lo toglie, il sinistro può trascinarlo
+      // durante il disegno il tasto destro chiude la misura (se lo si trascina, sposta la vista come sempre)
+      const disegnando = this.attivo?.modificabile && !this.attivo.fermo && this.attivo.pt.length > 0;
+      if (this.strumento !== "mano" && !this.spazio && this.attivo?.modificabile && !(disegnando && e.button === 2)) {
+        const vi = this.verticeSotto(...p);
+        if (e.button === 2 && vi != null) { this.cb.onTogliVertice?.(vi, !!this.attivo.fermo); e.preventDefault(); return; }
+        const mi = vi == null ? this.medioSotto(...p) : null;
+        // tasto destro sul «+»: lato ad arco (verso l'esterno della figura), di nuovo per raddrizzarlo
+        if (e.button === 2 && mi != null) { this._arcoLato(mi); e.preventDefault(); return; }
+        if (e.button === 0 && (vi != null || mi != null)) { giu = { p, vertice: vi, medio: mi, curva: mi != null && (!!this.attivo.pt[mi][2] || e.ctrlKey || e.metaKey) }; return; }
+      }
       if (e.button === 1 || e.button === 2 || this.strumento === "mano" || this.spazio || (e.pointerType === "touch" && this.strumento === "sel")) {
-        pan = { p, tx: this.tx, ty: this.ty };
+        pan = { p, tx: this.tx, ty: this.ty, chiudi: disegnando && e.button === 2 };
         cv.style.cursor = "grabbing";
         e.preventDefault();
         if (e.pointerType !== "touch") return;
@@ -520,6 +644,34 @@ export class Visore {
         this.disegna();
         return;
       }
+      if (giu && (giu.vertice != null || giu.medio != null) && this.attivo) {
+        if (!this.trascina && Math.hypot(p[0] - giu.p[0], p[1] - giu.p[1]) > 3) {
+          mosso = true;
+          let pt = this.attivo.pt, i = giu.vertice;
+          if (giu.curva) this.trascina = { arco: giu.medio };
+          else {
+            if (i == null) { i = giu.medio + 1; pt = [...pt.slice(0, i), [pt[giu.medio][0], pt[giu.medio][1]], ...pt.slice(i)]; }
+            this.attivo = { ...this.attivo, pt };
+            this.trascina = { i };
+          }
+        }
+        if (this.trascina) {
+          const r = this._punto(...p, e);
+          this.snap = r.snap; this.orto = r.orto; this.punto = r.p; this.cursore = this.aMondo(...p);
+          const pt = this.attivo.pt.slice();
+          const t = this.trascina;
+          if (t.arco != null) {
+            const a = pt[t.arco], q = pt[(t.arco + 1) % pt.length];
+            const b = bulgeDaPunto(a, q, r.p);
+            pt[t.arco] = b ? [a[0], a[1], b] : [a[0], a[1]];
+          } else pt[t.i] = pt[t.i][2] ? [r.p[0], r.p[1], pt[t.i][2]] : r.p;
+          this.attivo = { ...this.attivo, pt };
+          this.cb.onVertici?.(pt, !!this.attivo.fermo);
+          this.cb.onMove?.(r.p);
+          this.disegna();
+          return;
+        }
+      }
       if (pan) {
         if (Math.hypot(p[0] - pan.p[0], p[1] - pan.p[1]) > 3) mosso = true;
         this.tx = pan.tx + p[0] - pan.p[0]; this.ty = pan.ty + p[1] - pan.p[1];
@@ -528,7 +680,17 @@ export class Visore {
         return;
       }
       this.cursore = this.aMondo(...p);
-      this.snap = this.strumento !== "sel" && this.strumento !== "mano" && !e.altKey ? this.agganci(...p) : null;
+      if (this.strumento !== "sel" && this.strumento !== "mano") {
+        const r = this._punto(...p, e);
+        this.snap = r.snap; this.orto = r.orto; this.punto = r.p;
+      } else { this.snap = null; this.orto = false; this.punto = null; }
+      // maniglia sotto il cursore (evidenziata, con il cursore adatto)
+      const vi = this.verticeSotto(...p), mi = vi == null ? this.medioSotto(...p) : null;
+      const sotto = vi != null ? { vertice: vi } : mi != null ? { medio: mi } : null;
+      if (JSON.stringify(sotto) !== JSON.stringify(this.sotto)) {
+        this.sotto = sotto;
+        if (!this.spazio && this.strumento !== "mano") this.cv.style.cursor = vi != null ? "move" : mi != null ? "copy" : "crosshair";
+      }
       if (giu && (this.strumento === "sel" || this.strumento === "nota")) {
         if (Math.hypot(p[0] - giu.p[0], p[1] - giu.p[1]) > 5) {
           mosso = true;
@@ -537,7 +699,7 @@ export class Visore {
           this.box = [giu.pa ?? (giu.pa = ag(giu.p)), ag(p)];
         }
       }
-      this.cb.onMove?.(this.snap?.p ?? this.cursore);
+      this.cb.onMove?.(this.punto ?? this.cursore);
       this.disegna();
     };
     const up = (e) => {
@@ -545,12 +707,17 @@ export class Visore {
       if (pinch) { if (puntatori.size < 2) pinch = null; giu = null; pan = null; return; }
       const p = pos(e);
       if (pan) {
+        const chiudi = pan.chiudi && !mosso;
         pan = null;
         cv.style.cursor = this.strumento === "mano" ? "grab" : "crosshair";
+        if (chiudi) { giu = null; this.cb.onFine?.(); return; }
         if (mosso || e.pointerType !== "touch") { giu = null; this.cb.onVista?.(); return; }
       }
       if (!giu) return;
       const g = giu; giu = null;
+      if (this.trascina) { this.trascina = null; this.snap = null; this.orto = false; this.disegna(); return; }
+      // clic su una maniglia senza trascinare: sulla misura chiusa non fa nulla, durante il disegno aggiunge il punto
+      if ((g.vertice != null || g.medio != null) && this.attivo?.fermo) return;
       if (this.box && this.strumento === "nota") {
         const [a, b] = this.box;
         this.box = null;
@@ -577,8 +744,7 @@ export class Visore {
         this.cb.onNota?.({ x, y, h: h != null ? [h] : [] });
       } else if (this.strumento === "sel") this.cb.onClick?.(this.colpisci(...p), g.shift);
       else if (this.strumento !== "mano") {
-        const sn = this.agganci(...p);
-        this.cb.onPunto?.(sn && !e.altKey ? sn.p : this.aMondo(...p));
+        this.cb.onPunto?.(this._punto(...p, e).p);
       }
     };
     const wheel = (e) => {
@@ -594,9 +760,21 @@ export class Visore {
       this._mossa = performance.now();
       this.disegna();
     };
-    const dbl = (e) => { if (this.strumento !== "sel" && this.strumento !== "mano" && this.strumento !== "nota") { e.preventDefault(); this.cb.onFine?.(); } };
-    const leave = () => { this.cursore = null; this.snap = null; this.cb.onMove?.(null); this.disegna(); };
-    const kd = (e) => { if (e.code === "Space" && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && this._sopra) { this.spazio = true; e.preventDefault(); } };
+    const dbl = (e) => {
+      if (this.strumento === "sel" || this.strumento === "mano" || this.strumento === "nota") return;
+      e.preventDefault();
+      // doppio clic su un vertice della misura chiusa: lo toglie
+      const vi = this.attivo?.fermo ? this.verticeSotto(...pos(e)) : null;
+      if (vi != null) this.cb.onTogliVertice?.(vi, true);
+      else this.cb.onFine?.();
+    };
+    const leave = () => { this.cursore = null; this.snap = null; this.punto = null; this.orto = false; this.sotto = null; this.cb.onMove?.(null); this.disegna(); };
+    const kd = (e) => {
+      if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+      if (e.code === "Space" && this._sopra) { this.spazio = true; e.preventDefault(); }
+      // Canc sul vertice sotto il cursore lo toglie
+      if (e.key === "Delete" && this._sopra && this.sotto?.vertice != null && this.attivo?.modificabile) { e.preventDefault(); this.cb.onTogliVertice?.(this.sotto.vertice, !!this.attivo.fermo); }
+    };
     const ku = (e) => { if (e.code === "Space") this.spazio = false; };
     const enter = () => (this._sopra = true);
     const ctxm = (e) => e.preventDefault();
