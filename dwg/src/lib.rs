@@ -40,3 +40,55 @@ pub fn leggi(dati: Vec<u8>, nome: &str) -> Result<String, JsValue> {
 pub fn versione() -> String {
     "acadrust 0.6.9".into()
 }
+
+#[cfg(feature = "scrittura")]
+/// Riscrive il disegno originale con in più gli elementi disegnati in ComputoTecnico, su un layer dedicato.
+/// `geo` è un elenco piatto: per ogni elemento [chiuso (0/1), numero vertici, x, y, bulge, x, y, bulge, ...];
+/// un elemento di due vertici dritti diventa una LINE, gli altri una LWPOLYLINE.
+/// `formato` è "dwg" o "dxf"; il DWG esce nella versione del file originale.
+pub fn scrivi_con_aggiunte(dati: Vec<u8>, geo: &[f64], layer: &str, colore: i16, formato: &str) -> Result<Vec<u8>, String> {
+    use acadrust::{tables::TableEntry, Color, EntityType, Layer, Line, LwPolyline};
+    let mut doc = apri(dati, None)?;
+    if !geo.is_empty() && !doc.layers.contains(layer) {
+        let mut l = Layer::new(layer);
+        l.color = Color::from_index(colore);
+        l.set_handle(doc.allocate_handle());
+        doc.layers.add(l).map_err(|e| e.to_string())?;
+    }
+    let mut i = 0usize;
+    while i + 1 < geo.len() {
+        let chiuso = geo[i] != 0.0;
+        let n = geo[i + 1] as usize;
+        i += 2;
+        if i + 3 * n > geo.len() || n < 2 {
+            return Err("dati degli elementi incompleti".into());
+        }
+        let v = &geo[i..i + 3 * n];
+        i += 3 * n;
+        let mut e = if n == 2 && !chiuso && v[2] == 0.0 {
+            EntityType::Line(Line::from_coords(v[0], v[1], 0.0, v[3], v[4], 0.0))
+        } else {
+            let mut p = LwPolyline::new();
+            for k in 0..n {
+                p.add_point_with_bulge(acadrust::types::Vector2::new(v[3 * k], v[3 * k + 1]), v[3 * k + 2]);
+            }
+            p.is_closed = chiuso;
+            EntityType::LwPolyline(p)
+        };
+        let c = e.common_mut();
+        c.layer = layer.to_string();
+        c.color = Color::ByLayer;
+        doc.add_entity(e).map_err(|e| e.to_string())?;
+    }
+    if formato == "dwg" {
+        acadrust::DwgWriter::write_to_vec(&doc).map_err(|e| e.to_string())
+    } else {
+        acadrust::DxfWriter::new(&doc).write_to_vec().map_err(|e| e.to_string())
+    }
+}
+
+#[cfg(feature = "scrittura")]
+#[wasm_bindgen]
+pub fn scrivi(dati: Vec<u8>, geo: Vec<f64>, layer: &str, colore: i16, formato: &str) -> Result<Vec<u8>, JsValue> {
+    scrivi_con_aggiunte(dati, &geo, layer, colore, formato).map_err(|e| JsValue::from_str(&e))
+}

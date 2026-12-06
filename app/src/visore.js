@@ -34,6 +34,8 @@ export class Visore {
     this.evid = []; // [{h:[...], pt:[[x,y]..], chiuso, colore}]
     this.attivo = null; // punti in costruzione {pt, chiuso, conta}
     this.note = []; // note per l'AI: {num, x, y, riquadro?, stato}
+    this.elementi = []; // linee e polilinee disegnate in ComputoTecnico: {id, pt, chiuso}
+    this.elSel = null;
     this.notaEvid = null;
     this.strumento = "sel";
     this.s = 1; this.tx = 0; this.ty = 0;
@@ -68,6 +70,23 @@ export class Visore {
   setEvid(e) { this.evid = e || []; this.disegna(); }
   setAttivo(a) { this.attivo = a; this.disegna(); }
   setNote(n, evid) { this.note = n || []; this.notaEvid = evid ?? null; this.disegna(); }
+  setElementi(el, sel) { this.elementi = el || []; this.elSel = sel ?? null; this.disegna(); }
+  // id dell'elemento disegnato sotto il punto dello schermo (il più vicino entro 6 px)
+  elementoSotto(px, py) {
+    const [x, y] = this.aMondo(px, py);
+    const tol = 6 / this.s;
+    let best = null, bd = tol * tol;
+    for (const el of this.elementi) {
+      const c = contorno(el.pt, el.chiuso);
+      const n = el.chiuso ? c.length : c.length - 1;
+      for (let i = 0; i < n; i++) {
+        const a = c[i], b = c[(i + 1) % c.length];
+        const d = dist2Seg(x, y, a[0], a[1], b[0], b[1]);
+        if (d < bd) { bd = d; best = el.id; }
+      }
+    }
+    return best;
+  }
   // numero della nota il cui segnaposto è sotto il punto dello schermo
   notaSotto(px, py) {
     for (const n of [...this.note].reverse()) {
@@ -271,6 +290,18 @@ export class Visore {
         segs.push(a[k + 1], a[k + 2], a[k + 3], a[k + 4]);
       }
     }
+    // linee e polilinee disegnate qui: vertici come estremi, lati dritti per intersezioni, punti medi e linea
+    for (const el of this.elementi) {
+      if (el.id === this.elSel && this.attivo?.fermo) continue; // quello in modifica è già tra i vertici della misura
+      const n = el.pt.length, lati = el.chiuso && n > 2 ? n : n - 1;
+      el.pt.forEach(([qx, qy]) => prova(qx, qy, "fine"));
+      for (let i = 0; i < lati; i++) {
+        const a = el.pt[i], b = el.pt[(i + 1) % n];
+        if (a[2]) continue;
+        if (Math.max(a[0], b[0]) < x - tol || Math.min(a[0], b[0]) > x + tol || Math.max(a[1], b[1]) < y - tol || Math.min(a[1], b[1]) > y + tol) continue;
+        segs.push(a[0], a[1], b[0], b[1]);
+      }
+    }
     for (let k = 0; k < segs.length; k += 4) { prova(segs[k], segs[k + 1], "fine"); prova(segs[k + 2], segs[k + 3], "fine"); }
     if (best) return best;
     // intersezioni tra linee (fino a 150 segmenti vicini: oltre è un retino fitto, non serve)
@@ -322,6 +353,7 @@ export class Visore {
     }
     this.attivo = { ...a, pt };
     this.cb.onVertici?.(pt, !!a.fermo);
+    this.cb.onFineModifica?.();
     this.disegna();
   }
   // indice del vertice della misura modificabile sotto il punto dello schermo
@@ -497,6 +529,20 @@ export class Visore {
     for (const ev of this.evid) {
       if (ev.h?.length) traccia(ev.h, ev.colore, ev.spessore ?? 2.5, true);
       puntiDi(ev.pt, ev.chiuso, ev.conta, ev.colore, ev.spessore ?? 2);
+    }
+    // linee e polilinee disegnate qui (arancione; quella selezionata più spessa)
+    if (this.elementi.length) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.lineJoin = "round"; ctx.lineCap = "round";
+      for (const el of this.elementi) {
+        const sel = el.id === this.elSel;
+        if (sel && this.attivo?.fermo) continue; // la disegna la modifica, con le maniglie
+        ctx.strokeStyle = "#F28C28"; ctx.lineWidth = sel ? 3 : 1.6;
+        ctx.beginPath();
+        contorno(el.pt, el.chiuso).forEach(([x, y], i) => { const [a, b] = this.aSchermo(x, y); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); });
+        if (el.chiuso) ctx.closePath();
+        ctx.stroke();
+      }
     }
     if (this.sel.size) traccia([...this.sel], "#ffd400", 3, true);
     // note per l'AI: riquadro tratteggiato e segnaposto numerato (rosso aperta, verde fatta)
@@ -715,7 +761,7 @@ export class Visore {
       }
       if (!giu) return;
       const g = giu; giu = null;
-      if (this.trascina) { this.trascina = null; this.snap = null; this.orto = false; this.disegna(); return; }
+      if (this.trascina) { this.trascina = null; this.snap = null; this.orto = false; this.disegna(); this.cb.onFineModifica?.(); return; }
       // clic su una maniglia senza trascinare: sulla misura chiusa non fa nulla, durante il disegno aggiunge il punto
       if ((g.vertice != null || g.medio != null) && this.attivo?.fermo) return;
       if (this.box && this.strumento === "nota") {
@@ -742,7 +788,12 @@ export class Visore {
         const sn = e.altKey ? null : this.agganci(...p);
         const [x, y] = sn ? sn.p : this.aMondo(...p);
         this.cb.onNota?.({ x, y, h: h != null ? [h] : [] });
-      } else if (this.strumento === "sel") this.cb.onClick?.(this.colpisci(...p), g.shift);
+      } else if (this.strumento === "sel") {
+        // prima le linee disegnate qui, poi il disegno
+        const el = g.shift ? null : this.elementoSotto(...p);
+        if (el != null) this.cb.onClickElemento?.(el);
+        else this.cb.onClick?.(this.colpisci(...p), g.shift);
+      }
       else if (this.strumento !== "mano") {
         this.cb.onPunto?.(this._punto(...p, e).p);
       }
@@ -761,12 +812,13 @@ export class Visore {
       this.disegna();
     };
     const dbl = (e) => {
-      if (this.strumento === "sel" || this.strumento === "mano" || this.strumento === "nota") return;
-      e.preventDefault();
-      // doppio clic su un vertice della misura chiusa: lo toglie
+      if (this.strumento === "mano" || this.strumento === "nota") return;
+      // doppio clic su un vertice della misura chiusa (o dell'elemento selezionato): lo toglie
       const vi = this.attivo?.fermo ? this.verticeSotto(...pos(e)) : null;
-      if (vi != null) this.cb.onTogliVertice?.(vi, true);
-      else this.cb.onFine?.();
+      if (vi != null) { e.preventDefault(); this.cb.onTogliVertice?.(vi, true); return; }
+      if (this.strumento === "sel") return;
+      e.preventDefault();
+      this.cb.onFine?.();
     };
     const leave = () => { this.cursore = null; this.snap = null; this.punto = null; this.orto = false; this.sotto = null; this.cb.onMove?.(null); this.disegna(); };
     const kd = (e) => {

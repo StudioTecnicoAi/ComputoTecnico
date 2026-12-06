@@ -17,6 +17,11 @@ await build({
   entryPoints: ["app/src/dwgworker.js"], bundle: true, format: "esm", platform: "browser", minify: true,
   external: ["node:*"], outfile: OUT + "/dwg/worker.js", logLevel: "warning",
 });
+// scrittura DWG/DXF con gli elementi disegnati: worker e modulo a parte, caricati solo quando si scarica
+await build({
+  entryPoints: ["app/src/dwgscrivi.js"], bundle: true, format: "esm", platform: "browser", minify: true,
+  outfile: OUT + "/dwg/scrivi.js", logLevel: "warning",
+});
 // export PDF/Excel e anteprima: pacchetto a parte, caricato solo quando serve
 await build({
   entryPoints: ["app/src/esporta/index.js"], bundle: true, format: "iife", platform: "browser", minify: true,
@@ -44,6 +49,7 @@ await build({
 });
 // lettore DWG: acadrust (app/vendor/ctdwg, generato da scripts/build-dwg.sh) e libredwg di riserva
 copyFileSync("app/vendor/ctdwg/ctdwg_bg.wasm", OUT + "/dwg/ctdwg_bg.wasm");
+copyFileSync("app/vendor/ctdwg/ctdwg_scrivi_bg.wasm", OUT + "/dwg/ctdwg_scrivi_bg.wasm");
 copyFileSync("node_modules/@mlightcad/libredwg-web/wasm/libredwg-web.wasm", OUT + "/dwg/libredwg-web.wasm");
 
 const css = readFileSync("app/src/stile.css", "utf8");

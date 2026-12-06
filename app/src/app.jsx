@@ -1259,6 +1259,9 @@ function App() {
   // ---- disegni
   const [dwg, dwgStato] = useWorker(LOCALE ? LOC.creaWorkerDwg : "dwg/worker.js", { type: "module" });
   const DWL = { avvio: "Avvio il lettore DWG…", leggo: "Leggo il disegno…", preparo: "Preparo il disegno…" };
+  const [dwgScrivi] = useWorker("dwg/scrivi.js", { type: "module" });
+  // file DWG/DXF originali aperti in questa sessione (servono per scaricarli con gli elementi disegnati)
+  const originaliRef = useRef({});
   const getAssets = async () => {
     if (FILE) return null;
     if (assetsRef.current !== undefined) return assetsRef.current;
@@ -1341,6 +1344,7 @@ function App() {
     if (!c) return null;
     if (file.size > 150 * 1024 * 1024) { toast("Il file supera 150 MB."); return null; }
     const buf = await file.arrayBuffer();
+    const copia = buf.slice(0); // il buffer passa al worker: se ne tiene una copia per «Scarica DWG/DXF»
     let r = await dwg({ nome: file.name, dati: buf }, [buf], DWL);
     // il lettore principale (acadrust) non ha aperto il file: riprova con quello di riserva (libredwg)
     if (r.riprova) r = await dwg({ nome: file.name, dati: r.dati, lettore: "libredwg" }, [r.dati], { ...DWL, avvio: "Provo con il lettore di riserva…" });
@@ -1349,6 +1353,7 @@ function App() {
     const ids = (c.disegni ?? []).map((d) => +String(d.id).replace(/\D/g, "") || 0);
     const id = sostituisci ?? "d" + (Math.max(0, ...ids) + 1);
     setModelli((x) => ({ ...x, [id]: m }));
+    originaliRef.current[id] = { nome: file.name, dati: copia };
     const vecchio = (c.disegni ?? []).find((d) => d.id === id);
     const voce = { ...(vecchio ?? {}), id, nome: file.name, caricato: new Date().toISOString(), unita: m.unita };
     if (!vecchio?.f) voce.f = fattoreIniziale(m);
@@ -1374,6 +1379,36 @@ function App() {
       }
     }
     return id;
+  };
+
+  // «Scarica DWG/DXF»: il file originale con le linee e polilinee disegnate qui, sul layer COMPUTOTECNICO.
+  // Se il file non è stato aperto in questa sessione lo si chiede all'utente (nel computo c'è solo il disegno convertito).
+  const chiediOriginale = (d) => new Promise((res) => {
+    const inp = document.createElement("input");
+    inp.type = "file"; inp.accept = ".dwg,.dxf";
+    inp.onchange = async () => { const fl = inp.files?.[0]; res(fl ? { nome: fl.name, dati: await fl.arrayBuffer() } : null); };
+    inp.oncancel = () => res(null);
+    toast("Scegli il file originale «" + d.nome + "»: il computo contiene solo il disegno convertito.");
+    inp.click();
+  });
+  const scaricaDisegno = async (d, formato) => {
+    let o = originaliRef.current[d.id];
+    if (!o) {
+      o = await chiediOriginale(d);
+      if (!o) return;
+      originaliRef.current[d.id] = o;
+    }
+    const geo = [];
+    for (const e of d.elementi ?? []) {
+      if (e.pt.length < 2) continue;
+      geo.push(e.chiuso ? 1 : 0, e.pt.length);
+      for (const p of e.pt) geo.push(p[0], p[1], p[2] || 0);
+    }
+    const dati = o.dati.slice(0);
+    const r = await dwgScrivi({ dati, geo, layer: "COMPUTOTECNICO", colore: 30, formato }, [dati], { avvio: "Preparo il " + formato.toUpperCase() + "…", scrivo: "Scrivo il " + formato.toUpperCase() + "…" });
+    if (!r.ok) { toast("Non riesco a scrivere il " + formato.toUpperCase() + ": " + r.errore + (formato === "dwg" ? " · prova con il DXF" : "")); return; }
+    const base = d.nome.replace(/\.(dwg|dxf)$/i, "");
+    await scarica(base + "-computotecnico." + formato, new Blob([r.dati], { type: formato === "dwg" ? "application/acad" : "application/dxf" }));
   };
 
   // computi sul disco per l'AI collegata (solo desktop): elenco, apertura e creazione, anche dalla pagina iniziale
@@ -1891,7 +1926,7 @@ function App() {
           {pannello === "prezzario" && <PannelloPrezzario prezzari={prezzari} sorgente={sorgentePrezzari} voceAttiva={voceAttiva} catScelta={catScelta} liste={liste} aggiungi={aggiungiDaPrezzario} applicaAttiva={applicaAttiva} iniziaDrag={iniziaDrag} onGestisci={PZ.salva ? () => setGestPz(true) : null} account={invitoAccount} />}
           <div className="destra-corpo" hidden={pannello !== "disegno"}>
           <PannelloDisegno key={doc?.id ?? "x"} c={c} voce={voceAttiva} modelli={modelli} caricaModello={caricaModello} apriFile={apriDisegno} lavoro={lavoro}
-            setDisegni={setDisegni} inserisci={inserisci} ricollega={ricollega && ricollega.vid === attiva ? { ...ricollega, desc: voceAttiva?.misure?.[ricollega.j]?.desc, dwg: voceAttiva?.misure?.[ricollega.j]?.dwg } : null} ricollegaRiga={ricollegaRiga} annullaRicollega={() => setRicollega(null)} evidReq={evidReq} toast={toast} aggiornaCollegate={aggiornaCollegate} puoAsset={FILE || puoAsset} />
+            setDisegni={setDisegni} inserisci={inserisci} ricollega={ricollega && ricollega.vid === attiva ? { ...ricollega, desc: voceAttiva?.misure?.[ricollega.j]?.desc, dwg: voceAttiva?.misure?.[ricollega.j]?.dwg } : null} ricollegaRiga={ricollegaRiga} annullaRicollega={() => setRicollega(null)} evidReq={evidReq} toast={toast} aggiornaCollegate={aggiornaCollegate} puoAsset={FILE || puoAsset} scaricaDisegno={LOCALE ? null : scaricaDisegno} />
           </div>
         </aside>
       </div>

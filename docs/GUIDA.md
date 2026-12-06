@@ -137,6 +137,18 @@ la sua maniglia ne cambi la curvatura (un altro clic destro lo raddrizza). Anche
 aggiorna mentre muovi. Per una riga già inserita, clic su **✎** accanto a **DWG** nella riga: la forma si
 riapre sul disegno, la correggi e confermi con **Aggiorna la riga**.
 
+**Disegnare sul DWG.** Con **Linea** ogni due clic nasce una linea, e si continua dall'ultimo punto; con
+**Polilinea** fai clic sui vertici e finisci con tasto destro, doppio clic o Invio (finendo sul primo vertice
+la polilinea si chiude). Aggancio e orto funzionano come nelle misure. Gli elementi disegnati sono arancioni e
+si salvano nel computo insieme al disegno (Ctrl+Z li annulla). Con **Seleziona** fai clic su uno di essi per
+spostarne i vertici, aggiungerne, farne archi, cancellarlo (**Canc**) o usarlo come misura.
+
+**Scaricare il disegno.** **Scarica DWG** (o **DXF**) salva il file originale con in più i tuoi elementi, sul
+layer **COMPUTOTECNICO**. Se il disegno non è stato aperto in questa sessione, il programma ti chiede di
+scegliere di nuovo il file originale: nel computo è salvato solo il disegno convertito per la visualizzazione.
+Il file è riscritto dal programma: controllalo nel tuo CAD prima di consegnarlo, e se un DWG desse problemi
+usa il DXF.
+
 ## 4. Prezzari
 
 Nessun prezzario è incluso: ognuno importa i propri.
