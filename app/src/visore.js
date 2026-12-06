@@ -1,7 +1,7 @@
 // Visualizzatore 2D su canvas del modello compatto (vedi converti.js)
 // Pan: trascina con tasto centrale/destro, oppure con lo strumento Mano o tenendo Spazio. Zoom: rotella.
 // Misure: aggancio a estremi, intersezioni, punti medi, punto più vicino e vertici della misura (Alt lo
-// disattiva), orto con Maiusc. I vertici della misura si trascinano; «+» a metà lato aggiunge un vertice,
+// disattiva), orto con Maiusc, tasto destro (o doppio clic, o Invio) per chiudere. I vertici della misura si trascinano; «+» a metà lato aggiunge un vertice,
 // doppio clic, tasto destro o Canc lo toglie. Tasto destro sul «+» trasforma il lato in arco (e lo
 // raddrizza); la maniglia di un arco, o il «+» trascinato con Ctrl, ne cambia la curvatura.
 import { intersezioneSegmenti, piuVicinoSuSegmento, orto, medioLato, bulgeDaPunto, contorno } from "./misureDisegno.js";
@@ -611,7 +611,9 @@ export class Visore {
       const p = pos(e);
       mosso = false;
       // maniglie della misura: tasto destro su un vertice lo toglie, il sinistro può trascinarlo
-      if (this.strumento !== "mano" && !this.spazio && this.attivo?.modificabile) {
+      // durante il disegno il tasto destro chiude la misura (se lo si trascina, sposta la vista come sempre)
+      const disegnando = this.attivo?.modificabile && !this.attivo.fermo && this.attivo.pt.length > 0;
+      if (this.strumento !== "mano" && !this.spazio && this.attivo?.modificabile && !(disegnando && e.button === 2)) {
         const vi = this.verticeSotto(...p);
         if (e.button === 2 && vi != null) { this.cb.onTogliVertice?.(vi, !!this.attivo.fermo); e.preventDefault(); return; }
         const mi = vi == null ? this.medioSotto(...p) : null;
@@ -620,7 +622,7 @@ export class Visore {
         if (e.button === 0 && (vi != null || mi != null)) { giu = { p, vertice: vi, medio: mi, curva: mi != null && (!!this.attivo.pt[mi][2] || e.ctrlKey || e.metaKey) }; return; }
       }
       if (e.button === 1 || e.button === 2 || this.strumento === "mano" || this.spazio || (e.pointerType === "touch" && this.strumento === "sel")) {
-        pan = { p, tx: this.tx, ty: this.ty };
+        pan = { p, tx: this.tx, ty: this.ty, chiudi: disegnando && e.button === 2 };
         cv.style.cursor = "grabbing";
         e.preventDefault();
         if (e.pointerType !== "touch") return;
@@ -705,8 +707,10 @@ export class Visore {
       if (pinch) { if (puntatori.size < 2) pinch = null; giu = null; pan = null; return; }
       const p = pos(e);
       if (pan) {
+        const chiudi = pan.chiudi && !mosso;
         pan = null;
         cv.style.cursor = this.strumento === "mano" ? "grab" : "crosshair";
+        if (chiudi) { giu = null; this.cb.onFine?.(); return; }
         if (mosso || e.pointerType !== "touch") { giu = null; this.cb.onVista?.(); return; }
       }
       if (!giu) return;

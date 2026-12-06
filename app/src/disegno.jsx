@@ -21,9 +21,9 @@ function Icona({ d, t }) {
 const STRUMENTI = [
   ["sel", "Seleziona", "Clic su un elemento (Maiusc per aggiungere), trascina per selezionare un'area. Clic dentro una stanza o un retino prende l'area chiusa più piccola.", <Icona d="M4 3l11 6-5 1.5L8 16z" />],
   ["mano", "Sposta", "Trascina per spostare la vista (oppure tieni premuto Spazio, o usa il tasto centrale).", <Icona d="M7 9V4.5a1.2 1.2 0 012.4 0V9m0-1V3.5a1.2 1.2 0 012.4 0V9m0-.5V5a1.2 1.2 0 012.4 0v6c0 3-2 5.5-5 5.5S5 15 4 13l-1.2-2.6a1.2 1.2 0 012-1.2L7 11" />],
-  ["len", "Lunghezza", "Clic sui punti (aggancio a estremi, intersezioni, punti medi e linee; Alt lo disattiva, Maiusc per l'orto). Doppio clic o Invio per chiudere, Backspace toglie l'ultimo punto. Poi trascina i vertici per correggere.", <Icona d="M3 15L9 6l4 6 4-8" />],
-  ["area", "Area", "Clic sui vertici del poligono (Maiusc per l'orto). Doppio clic o Invio per chiudere. Poi trascina i vertici, trascina il «+» a metà lato per aggiungerne uno (tasto destro sul «+» per farne un arco), doppio clic o tasto destro su un vertice per toglierlo.", <Icona d="M4 15l2-10 9 2 1 8z" />],
-  ["n", "Conteggio", "Clic su ogni elemento da contare. Invio per chiudere. I punti si possono trascinare o togliere con doppio clic.", <Icona d="M6 6.5a1.6 1.6 0 110 .1M14 6.5a1.6 1.6 0 110 .1M10 13.5a1.6 1.6 0 110 .1" />],
+  ["len", "Lunghezza", "Clic sui punti (aggancio a estremi, intersezioni, punti medi e linee; Alt lo disattiva, Maiusc per l'orto). Tasto destro, doppio clic o Invio per chiudere, Backspace toglie l'ultimo punto. Poi trascina i vertici per correggere.", <Icona d="M3 15L9 6l4 6 4-8" />],
+  ["area", "Area", "Clic sui vertici del poligono (Maiusc per l'orto). Tasto destro, doppio clic o Invio per chiudere. Poi trascina i vertici, trascina il «+» a metà lato per aggiungerne uno (tasto destro sul «+» per farne un arco), doppio clic o tasto destro su un vertice per toglierlo.", <Icona d="M4 15l2-10 9 2 1 8z" />],
+  ["n", "Conteggio", "Clic su ogni elemento da contare. Tasto destro o Invio per chiudere. I punti si possono trascinare o togliere con doppio clic.", <Icona d="M6 6.5a1.6 1.6 0 110 .1M14 6.5a1.6 1.6 0 110 .1M10 13.5a1.6 1.6 0 110 .1" />],
   ["nota", "Nota", "Nota per l'AI: clic su un punto o un elemento, oppure trascina un riquadro su una zona (es. una facciata) e scrivi cosa fare. Poi in chat chiedi all'AI di guardare le note sul disegno.", <Icona d="M4 4h12v9H9l-4 3v-3H4z" />],
   ["cal", "Calibra scala", "Clic su due punti di cui conosci la distanza reale, poi inseriscila.", <Icona d="M3 10h14M3 7v6M17 7v6M7 9v2M10 8.5v3M13 9v2" />],
 ];
@@ -434,7 +434,7 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
               {attivo.k === "n" ? attivo.pt.length + " cad" : attivo.k === "area" ? fmt(areaPunti(coord ? [...attivo.pt, coord] : attivo.pt) * f * f, 2) + " m²" : fmt(lunghezzaPunti(coord ? [...attivo.pt, coord] : attivo.pt) * f, 2) + " m"}
             </span>
             {attivo.k !== "n" && coord && attivo.pt.length > 0 && <span className="mono tratto">tratto {fmt(Math.hypot(coord[0] - attivo.pt.at(-1)[0], coord[1] - attivo.pt.at(-1)[1]) * f, 2)} m</span>}
-            <span className="aiuto">Invio o doppio clic per chiudere · Backspace annulla un punto · Maiusc orto · Alt senza aggancio · Esc esce</span>
+            <span className="aiuto">Tasto destro, Invio o doppio clic per chiudere · Backspace annulla un punto · Maiusc orto · Alt senza aggancio · Esc esce</span>
             <button className="btn pieno" onClick={() => fineRef.current()}>Chiudi misura</button>
           </div>
         )}
