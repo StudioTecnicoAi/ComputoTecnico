@@ -176,11 +176,22 @@ textarea.campo{resize:vertical;line-height:1.45}
 .nota{color:var(--muted);font-size:12.5px;line-height:1.5;max-width:70ch}
 /* disegno */
 .pannello-dwg{display:flex;flex-direction:column;min-height:0;min-width:0;flex:1;background:var(--panel);container-type:inline-size}
-@container (max-width:640px){.str span{display:none}.str{min-width:0;padding:6px}}
+@container (max-width:640px){.str span{display:none}.str{min-width:0;padding:6px}.str-gruppo{padding:0 4px}}
 .dwg-barra{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 10px;border-bottom:1px solid var(--line)}
 .dwg-file{display:flex;gap:6px;align-items:center;flex-wrap:wrap;min-width:0}
 .dwg-file select{max-width:200px}
-.strumenti{display:flex;gap:2px;flex-wrap:wrap}
+.strumenti{display:flex;gap:4px 0;flex-wrap:wrap;align-items:stretch}
+.str-gruppo{display:flex;flex-direction:column;gap:1px;padding:0 6px;border-left:1px solid var(--line)}
+.str-gruppo:first-child{border-left:0;padding-left:0}
+.str-tit{font-size:10px;font-weight:600;color:var(--muted);padding-left:4px;line-height:1.2;white-space:nowrap}
+.str-btn{display:flex;gap:2px}
+.layer-dis{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.layer-dis .campo{max-width:240px}
+.layer-nuovo{display:inline-flex;gap:6px;align-items:center}
+.str-gruppo.disegno .str-tit{color:#B8600F}
+.str-gruppo.disegno .str .ico{color:#C9670E}
+.str-gruppo.disegno .str.on{background:#FFF1E2;border-color:#F28C28;color:#8A4A0B}
+.str-gruppo.disegno .str.on .ico{color:#8A4A0B}
 .str{display:inline-flex;flex-direction:column;align-items:center;gap:1px;padding:4px 7px;border-radius:6px;font-size:10.5px;color:var(--muted);border:1px solid transparent;min-width:44px}
 .str .ico{width:18px;height:18px;color:var(--fg)}
 .str:hover:not(:disabled){border-color:var(--line-2)}
@@ -208,6 +219,7 @@ textarea.campo{resize:vertical;line-height:1.45}
 .misura-viva{position:absolute;left:8px;top:8px;right:8px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;background:rgba(10,14,11,.85);color:#f1f5f0;padding:6px 10px;border-radius:6px;font-size:13px;max-width:max-content}
 .misura-viva .mono{color:#ff8de8;font-weight:600;font-size:15px}
 .misura-viva .aiuto{color:#b9c6b8}
+.misura-viva{pointer-events:none}.misura-viva button{pointer-events:auto}
 .misura-viva .tratto{font-size:13px;color:#5dff7a;font-weight:500}
 .chip-dwg.modifica{padding:1px 4px;letter-spacing:0}
 .dwg-piede{border-top:1px solid var(--line);padding:8px 12px 10px;display:grid;gap:8px;max-height:46%;overflow:auto}

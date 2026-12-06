@@ -8,7 +8,7 @@ import { UNITA, SCELTE_UNITA, lunghezzaPunti, areaPunti, fattoreIniziale, grezzo
 const R4 = (v) => Math.round(v * 1e4) / 1e4;
 const R3 = (v) => Math.round(v * 1000) / 1000;
 const UM = { len: "m", area: "m²", n: "cad" };
-const NOMI = { len: "Lunghezza", area: "Area", n: "Numero" };
+const NOMI = { len: "Lunghezza", area: "Area", n: "Numero", linea: "Linea", pol: "Polilinea" };
 const TIPI = { LINE: "linea", LWPOLYLINE: "polilinea", POLYLINE2D: "polilinea", POLYLINE3D: "polilinea 3D", CIRCLE: "cerchio", ARC: "arco", ELLIPSE: "ellisse", SPLINE: "spline", HATCH: "retino", SOLID: "solido", INSERT: "blocco", TEXT: "testo", MTEXT: "testo", DIMENSION: "quota", "3DFACE": "faccia 3D", LEADER: "direttrice" };
 
 function Icona({ d, t }) {
@@ -25,12 +25,19 @@ const STRUMENTI = [
   ["area", "Area", "Clic sui vertici del poligono (Maiusc per l'orto). Tasto destro, doppio clic o Invio per chiudere. Poi trascina i vertici, trascina il «+» a metà lato per aggiungerne uno (tasto destro sul «+» per farne un arco), doppio clic o tasto destro su un vertice per toglierlo.", <Icona d="M4 15l2-10 9 2 1 8z" />],
   ["n", "Conteggio", "Clic su ogni elemento da contare. Tasto destro o Invio per chiudere. I punti si possono trascinare o togliere con doppio clic.", <Icona d="M6 6.5a1.6 1.6 0 110 .1M14 6.5a1.6 1.6 0 110 .1M10 13.5a1.6 1.6 0 110 .1" />],
   ["nota", "Nota", "Nota per l'AI: clic su un punto o un elemento, oppure trascina un riquadro su una zona (es. una facciata) e scrivi cosa fare. Poi in chat chiedi all'AI di guardare le note sul disegno.", <Icona d="M4 4h12v9H9l-4 3v-3H4z" />],
+  ["linea", "Linea", "Disegna linee sul DWG: clic sui punti, ogni tratto è una linea (aggancio e Maiusc per l'orto come nelle misure). Tasto destro, Invio o Esc per finire. Le trovi nel DWG/DXF scaricato, sul layer COMPUTOTECNICO.", <Icona d="M4 16L16 4M4 16h.01M16 4h.01" />],
+  ["pol", "Polilinea", "Disegna una polilinea: clic sui vertici, tasto destro, doppio clic o Invio per finire; finisci sul primo vertice per chiuderla. Poi con Seleziona la sposti vertice per vertice, ne fai archi (tasto destro sul «+») o la cancelli (Canc).", <Icona d="M3 15l4-9 5 6 5-8" />],
   ["cal", "Calibra scala", "Clic su due punti di cui conosci la distanza reale, poi inseriscila.", <Icona d="M3 10h14M3 7v6M17 7v6M7 9v2M10 8.5v3M13 9v2" />],
 ];
 
-const NESSUNA = [];
+// la barra è divisa in gruppi: vista, misure (vanno nel computo), disegno (va nel DWG scaricato), note per l'AI
+const GRUPPI = [["vista", "Vista", ["sel", "mano"]], ["misura", "Misura", ["len", "area", "n", "cal"]], ["disegno", "Disegno", ["linea", "pol"]], ["ai", "Note per l'AI", ["nota"]]];
 
-export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lavoro, setDisegni, inserisci, ricollega, ricollegaRiga, annullaRicollega, evidReq, toast, aggiornaCollegate, puoAsset }) {
+const NESSUNA = [];
+const LAYER_DEF = "COMPUTOTECNICO";
+const ARANCIO = "#F28C28";
+
+export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lavoro, setDisegni, inserisci, ricollega, ricollegaRiga, annullaRicollega, evidReq, toast, aggiornaCollegate, puoAsset, scaricaDisegno }) {
   const disegni = c?.disegni ?? [];
   const [selD, setSelD] = useState(() => disegni[0]?.id ?? null);
   const dSel = disegni.find((d) => d.id === selD) ?? disegni[0] ?? null;
@@ -53,6 +60,14 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
   const [noteAperte, setNoteAperte] = useState(false);
   const [notaEvid, setNotaEvid] = useState(null);
   const note = dSel?.note ?? NESSUNA;
+  // linee e polilinee disegnate qui, salvate nel computo con il disegno: {id, pt: [[x, y, bulge?]...], chiuso}
+  const elementi = dSel?.elementi ?? NESSUNA;
+  const [elSel, setElSel] = useState(null);
+  const [elBozza, setElBozza] = useState(null); // vertici dell'elemento selezionato mentre li si trascina
+  const bozzaRef = useRef(null);
+  const elCorrente = elSel != null ? elementi.find((e) => e.id === elSel) ?? null : null;
+  // layer su cui si disegna (salvato con il disegno): uno del DWG o uno nuovo, COMPUTOTECNICO se non scelto
+  const layerCorrente = dSel?.layerDisegno || LAYER_DEF;
   const fileRef = useRef(null);
   const sostituisciRef = useRef(null);
 
@@ -67,17 +82,19 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
   useEffect(() => {
     const v = new Visore(cvRef.current, {
       onClick: (h, add) => {
-        setRegola(null);
+        setRegola(null); setElSel(null);
         setSel((s) => (h == null ? (add ? s : []) : add ? (s.includes(h) ? s.filter((x) => x !== h) : [...s, h]) : [h]));
       },
-      onBox: (hs, add) => { setRegola(null); setSel((s) => (add ? [...new Set([...s, ...hs])] : hs)); },
+      onBox: (hs, add) => { setRegola(null); setElSel(null); setSel((s) => (add ? [...new Set([...s, ...hs])] : hs)); },
       onPunto: (p) => onPuntoRef.current(p),
       onFine: () => fineRef.current(),
       onMove: (p) => setCoord(p),
       onNota: (b) => setBozza({ ...b, testo: "" }),
       onClickNota: (num) => { setNoteAperte(true); setLayerAperti(false); setNotaEvid(num); },
-      onVertici: (pt, fermo) => (fermo ? setFinito((x) => (x ? { ...x, pt } : x)) : setAttivo((a) => (a ? { ...a, pt } : a))),
+      onVertici: (pt, fermo) => verticiRef.current(pt, fermo),
       onTogliVertice: (i, fermo) => togliVerticeRef.current(i, fermo),
+      onFineModifica: () => fineModificaRef.current(),
+      onClickElemento: (id) => { setSel([]); setRegola(null); setFinito(null); setElSel(id); },
     });
     vRef.current = v;
     return () => v.distruggi();
@@ -86,16 +103,56 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
     const v = vRef.current;
     v.setModello(m ?? null);
     setVis(m ? m.layers.map((l) => !l.off) : []);
-    setSel([]); setAttivo(null); setFinito(null); setRegola(null);
+    setSel([]); setAttivo(null); setFinito(null); setRegola(null); setElSel(null);
   }, [m]);
+  useEffect(() => { setElBozza(null); bozzaRef.current = null; }, [elSel]);
+  // agli elementi su un layer del DWG si dà il colore del layer (e si nascondono con lui), agli altri l'arancione
+  const layerIdx = useMemo(() => new Map((m?.layers ?? []).map((l, i) => [l.n.toUpperCase(), i])), [m]);
+  useEffect(() => {
+    const es = elementi.map((e) => {
+      const i = layerIdx.get((e.layer || LAYER_DEF).toUpperCase());
+      const c = i != null ? m.layers[i].c : ARANCIO;
+      return { ...e, ...(e.id === elSel && elBozza ? { pt: elBozza } : {}), colore: !c || c === "#000000" ? "#e8e8e8" : c, nascosto: i != null && !vis[i] };
+    });
+    vRef.current.setElementi(es, elSel);
+  }, [elementi, elSel, elBozza, layerIdx, vis]);
   useEffect(() => vRef.current.setVis(vis), [vis]);
   useEffect(() => vRef.current.setSel(new Set(sel)), [sel]);
   useEffect(() => vRef.current.setStrumento(strumento), [strumento]);
   useEffect(() => vRef.current.setNote(note, notaEvid), [note, notaEvid]);
-  useEffect(() => vRef.current.setAttivo(attivo ? { ...attivo, fermo: false, modificabile: true } : finito ? { pt: finito.pt, chiuso: finito.k === "area", conta: finito.k === "n", fermo: true, modificabile: true } : cal ? { pt: cal.pt, fermo: cal.pt.length >= 2 } : null), [attivo, finito, cal]);
+  useEffect(() => vRef.current.setAttivo(attivo ? { ...attivo, fermo: false, modificabile: true } : finito ? { pt: finito.pt, chiuso: finito.k === "area", conta: finito.k === "n", fermo: true, modificabile: true } : elCorrente ? { pt: elBozza ?? elCorrente.pt, chiuso: elCorrente.chiuso, fermo: true, modificabile: true } : cal ? { pt: cal.pt, fermo: cal.pt.length >= 2 } : null), [attivo, finito, cal, elCorrente, elBozza]);
+  // --- linee e polilinee disegnate: si salvano nel computo (Ctrl+Z le annulla)
+  const cambiaElementi = (fn) => dSel && setDisegni((ds) => ds.map((d) => (d.id === dSel.id ? { ...d, elementi: fn(d.elementi ?? []) } : d)));
+  const aggiungiElemento = (pt, chiuso) => cambiaElementi((es) => [...es, { id: "e" + (Math.max(0, ...es.map((e) => +String(e.id).slice(1) || 0)) + 1), pt: arrotondaPunti(pt), chiuso, layer: layerCorrente }]);
+  const cambiaLayerElemento = (id, layer) => cambiaElementi((es) => es.map((e) => (e.id === id ? { ...e, layer } : e)));
+  const cambiaLayerCorrente = (layer) => dSel && setDisegni((ds) => ds.map((d) => (d.id === dSel.id ? { ...d, layerDisegno: layer } : d)));
+  // layer tra cui scegliere: quelli nuovi già usati qui, poi quelli del DWG
+  const layerScelta = useMemo(() => {
+    const delDwg = (m?.layers ?? []).filter((l) => l.usato || !l.off).map((l) => l.n).sort((a, z) => a.localeCompare(z, "it"));
+    const nuovi = [...new Set([LAYER_DEF, layerCorrente, ...elementi.map((e) => e.layer || LAYER_DEF)])].filter((n) => !layerIdx.has(n.toUpperCase()));
+    return { nuovi, delDwg };
+  }, [m, elementi, layerCorrente, layerIdx]);
+  const salvaElemento = (id, pt) => cambiaElementi((es) => es.map((e) => (e.id === id ? { ...e, pt: arrotondaPunti(pt) } : e)));
+  const eliminaElemento = (id) => { cambiaElementi((es) => es.filter((e) => e.id !== id)); setElSel(null); };
+  const verticiRef = useRef();
+  verticiRef.current = (pt, fermo) => {
+    if (!fermo) setAttivo((a) => (a ? { ...a, pt } : a));
+    else if (finito) setFinito({ ...finito, pt });
+    else if (elCorrente) { bozzaRef.current = pt; setElBozza(pt); }
+  };
+  const fineModificaRef = useRef();
+  fineModificaRef.current = () => {
+    if (elCorrente && bozzaRef.current) { salvaElemento(elCorrente.id, bozzaRef.current); bozzaRef.current = null; setElBozza(null); }
+  };
   const togliVerticeRef = useRef();
   togliVerticeRef.current = (i, fermo) => {
     if (!fermo) { setAttivo((a) => (a && a.pt.length > 1 ? { ...a, pt: a.pt.filter((_, j) => j !== i) } : null)); return; }
+    if (!finito && elCorrente) {
+      const k = elCorrente.chiuso ? "area" : "len";
+      if (elCorrente.pt.length <= minimoPunti(k)) { eliminaElemento(elCorrente.id); return; }
+      salvaElemento(elCorrente.id, togliVertice(elCorrente.pt, i, k));
+      return;
+    }
     if (!finito) return;
     if (finito.pt.length <= minimoPunti(finito.k)) { toast(finito.k === "area" ? "Un'area ha almeno 3 vertici" : finito.k === "len" ? "Una lunghezza ha almeno 2 punti" : "Serve almeno un punto"); return; }
     setFinito({ ...finito, pt: togliVertice(finito.pt, i, finito.k) });
@@ -152,10 +209,26 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
       return;
     }
     setFinito(null);
+    // linea: ogni due punti un tratto, e si riparte dall'ultimo
+    if (strumento === "linea") {
+      if (attivo?.k === "linea" && attivo.pt.length) aggiungiElemento([attivo.pt.at(-1), p], false);
+      setAttivo({ k: "linea", pt: [p], chiuso: false, conta: false });
+      return;
+    }
     setAttivo((a) => ({ k: strumento, pt: [...(a?.k === strumento ? a.pt : []), p], chiuso: strumento === "area", conta: strumento === "n" }));
   };
   const fineRef = useRef();
   fineRef.current = () => {
+    if (attivo?.k === "linea") { setAttivo(null); return; }
+    if (attivo?.k === "pol") {
+      let pt = attivo.pt.filter((p, i) => i === 0 || p[0] !== attivo.pt[i - 1][0] || p[1] !== attivo.pt[i - 1][1]); // doppio clic: punti ripetuti
+      // finita sul primo vertice: polilinea chiusa
+      const chiusa = pt.length >= 4 && pt.at(-1)[0] === pt[0][0] && pt.at(-1)[1] === pt[0][1];
+      if (chiusa) pt = pt.slice(0, -1);
+      if (pt.length >= 2) aggiungiElemento(pt, chiusa);
+      setAttivo(null);
+      return;
+    }
     setAttivo((a) => {
       if (!a) return null;
       const minimo = a.k === "area" ? 3 : a.k === "len" ? 2 : 1;
@@ -167,17 +240,22 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
     const kd = (e) => {
       if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
       if (!cvRef.current?.isConnected) return;
-      if (e.key === "Escape") { setBozza(null); setAttivo(null); setFinito(null); setCal(null); setSel([]); setMostra(null); }
+      if (e.key === "Escape") {
+        if (attivo?.k === "pol") { fineRef.current(); return; } // Esc finisce la polilinea senza perderla
+        setBozza(null); setAttivo(null); setFinito(null); setCal(null); setSel([]); setMostra(null); setElSel(null);
+      }
+      if ((e.key === "Delete" || e.key === "Backspace") && !attivo && elSel != null && !e.defaultPrevented) { e.preventDefault(); eliminaElemento(elSel); return; }
       if (e.key === "Enter" && attivo) { e.preventDefault(); fineRef.current(); }
       if (e.key === "Backspace" && attivo) { e.preventDefault(); setAttivo((a) => (a && a.pt.length > 1 ? { ...a, pt: a.pt.slice(0, -1) } : null)); }
     };
     window.addEventListener("keydown", kd);
     return () => window.removeEventListener("keydown", kd);
-  }, [attivo]);
+  }, [attivo, elSel]);
 
   const scegliStrumento = (t) => {
     setStrumento(t);
     setAttivo(null);
+    setElSel(null);
     if (t !== "cal") setCal(null);
   };
 
@@ -306,24 +384,46 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
             <>
               <button className="btn" title="Carica una nuova versione dello stesso disegno: le misure collegate vengono ricalcolate" onClick={() => sostituisciRef.current.click()} disabled={!!lavoro}>Aggiorna versione</button>
               <input ref={sostituisciRef} type="file" hidden accept=".dwg,.dxf" onChange={(e) => { const fl = e.target.files?.[0]; e.target.value = ""; if (fl) apriFile(fl, dSel.id); }} />
+              {scaricaDisegno && (
+                <>
+                  <button className="btn" title={"Scarica il disegno originale con " + (elementi.length ? elementi.length + (elementi.length === 1 ? " elemento disegnato" : " elementi disegnati") + " qui (layer COMPUTOTECNICO)" : "le linee che disegnerai qui (layer COMPUTOTECNICO)")} onClick={() => scaricaDisegno(dSel, "dwg")} disabled={!!lavoro}>Scarica DWG</button>
+                  <button className="btn" title="Come «Scarica DWG», in formato DXF" onClick={() => scaricaDisegno(dSel, "dxf")} disabled={!!lavoro}>DXF</button>
+                </>
+              )}
             </>
           )}
         </div>
         <div className="strumenti" role="toolbar" aria-label="Strumenti">
-          {STRUMENTI.map(([k, nome, aiuto, ico]) => (
-            <button key={k} className={"str" + (strumento === k ? " on" : "")} aria-pressed={strumento === k} title={nome + " — " + aiuto} onClick={() => scegliStrumento(k)} disabled={!m}>
-              {ico}<span>{nome}</span>
-            </button>
+          {GRUPPI.map(([g, titolo, chiavi]) => (
+            <div key={g} className={"str-gruppo " + g} role="group" aria-label={titolo}>
+              <span className="str-tit">{titolo}</span>
+              <div className="str-btn">
+                {chiavi.map((k) => {
+                  const [, nome, aiuto, ico] = STRUMENTI.find((s) => s[0] === k);
+                  return (
+                    <button key={k} className={"str" + (strumento === k ? " on" : "")} aria-pressed={strumento === k} title={nome + " — " + aiuto} onClick={() => scegliStrumento(k)} disabled={!m}>
+                      {ico}<span>{nome}</span>
+                    </button>
+                  );
+                })}
+                {g === "vista" && (
+                  <>
+                    <button className="str" title="Mostra tutto il disegno" onClick={() => vRef.current.estensione()} disabled={!m}>
+                      <Icona d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4" /><span>Tutto</span>
+                    </button>
+                    <button className={"str" + (layerAperti ? " on" : "")} onClick={() => { setLayerAperti((x) => !x); setNoteAperte(false); }} disabled={!m} aria-pressed={layerAperti}>
+                      <Icona d="M10 3l7 4-7 4-7-4zM3 11l7 4 7-4" /><span>Layer</span>
+                    </button>
+                  </>
+                )}
+                {g === "ai" && (
+                  <button className={"str" + (noteAperte ? " on" : "")} title="Le note per l'AI su questo disegno" onClick={() => { setNoteAperte((x) => !x); setLayerAperti(false); }} disabled={!m} aria-pressed={noteAperte}>
+                    <Icona d="M5 3h10v14l-5-3-5 3z" /><span>Note{noteAperteN ? " (" + noteAperteN + ")" : ""}</span>
+                  </button>
+                )}
+              </div>
+            </div>
           ))}
-          <button className="str" title="Mostra tutto il disegno" onClick={() => vRef.current.estensione()} disabled={!m}>
-            <Icona d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4" /><span>Tutto</span>
-          </button>
-          <button className={"str" + (layerAperti ? " on" : "")} onClick={() => { setLayerAperti((x) => !x); setNoteAperte(false); }} disabled={!m} aria-pressed={layerAperti}>
-            <Icona d="M10 3l7 4-7 4-7-4zM3 11l7 4 7-4" /><span>Layer</span>
-          </button>
-          <button className={"str" + (noteAperte ? " on" : "")} title="Le note per l'AI su questo disegno" onClick={() => { setNoteAperte((x) => !x); setLayerAperti(false); }} disabled={!m} aria-pressed={noteAperte}>
-            <Icona d="M5 3h10v14l-5-3-5 3z" /><span>Note{noteAperteN ? " (" + noteAperteN + ")" : ""}</span>
-          </button>
         </div>
       </div>
 
@@ -435,7 +535,7 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
             </span>
             {attivo.k !== "n" && coord && attivo.pt.length > 0 && <span className="mono tratto">tratto {fmt(Math.hypot(coord[0] - attivo.pt.at(-1)[0], coord[1] - attivo.pt.at(-1)[1]) * f, 2)} m</span>}
             <span className="aiuto">Tasto destro, Invio o doppio clic per chiudere · Backspace annulla un punto · Maiusc orto · Alt senza aggancio · Esc esce</span>
-            <button className="btn pieno" onClick={() => fineRef.current()}>Chiudi misura</button>
+            <button className="btn pieno" onClick={() => fineRef.current()}>{attivo.k === "linea" || attivo.k === "pol" ? "Fine" : "Chiudi misura"}</button>
           </div>
         )}
       </div>
@@ -479,7 +579,29 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
             </div>
           )}
           {sorgente && <Inserimento ricollega={ricollega} ricollegaRiga={ricollegaRiga} key={finito ? "m" + finito.id : "s" + sel.join(",").slice(0, 200)} colIniz={formaDaModificare && finito?.k === formaDaModificare.k ? formaDaModificare.c : null} modificaForma={!!formaDaModificare} sorgente={sorgente} riep={riep} sel={sel} regola={regola} f={f} m={m} dSel={dSel} voce={voce} inserisci={inserisci} annulla={() => { setFinito(null); setSel([]); setRegola(null); }} selLayer={selLayer} selBlocco={selBlocco} selStessoTipo={selStessoTipo} notaSu={notaSuSelezione} />}
-          {!sorgente && strumento !== "cal" && (
+          {!sorgente && !elCorrente && (strumento === "linea" || strumento === "pol") && (
+            <div className="layer-dis">
+              <span className="lbl">Disegna sul layer</span>
+              <SceltaLayer valore={layerCorrente} onCambia={cambiaLayerCorrente} scelta={layerScelta} />
+              <span className="aiuto">Un layer del DWG o uno nuovo: nel DWG/DXF scaricato gli elementi stanno lì.</span>
+            </div>
+          )}
+          {!sorgente && elCorrente && (
+            <div className="ins el-sel">
+              <div className="ins-riep">
+                <span><b>{elCorrente.chiuso ? "Polilinea chiusa" : elCorrente.pt.length === 2 && !elCorrente.pt[0][2] ? "Linea" : "Polilinea"}</b> · {elCorrente.pt.length} vertici</span>
+                <span>L <b className="mono">{fmt(lunghezzaPunti(elBozza ?? elCorrente.pt, elCorrente.chiuso) * f, 2)}</b> m</span>
+                {elCorrente.chiuso && <span>A <b className="mono">{fmt(areaPunti(elBozza ?? elCorrente.pt) * f * f, 2)}</b> m²</span>}
+                <span className="layer-dis">layer <SceltaLayer valore={elCorrente.layer || LAYER_DEF} onCambia={(l) => cambiaLayerElemento(elCorrente.id, l)} scelta={layerScelta} /></span>
+                <span className="ins-tipi">Trascina i vertici · «+» a metà lato aggiunge un vertice, tasto destro sul «+» fa un arco · doppio clic o tasto destro su un vertice lo toglie · Canc elimina</span>
+              </div>
+              <div className="ins-azioni">
+                <button className="btn" onClick={() => { const k = elCorrente.chiuso ? "area" : "len"; setFinito({ k, pt: elCorrente.pt.map((p) => [...p]), id: Date.now() }); setElSel(null); setStrumento(k); }}>Usa come misura</button>
+                <button className="btn" onClick={() => eliminaElemento(elCorrente.id)}>Elimina</button>
+              </div>
+            </div>
+          )}
+          {!sorgente && !elCorrente && strumento !== "cal" && (
             <p className="aiuto">
               {strumento === "sel" ? "Seleziona elementi del disegno per leggerne lunghezza, area e numero, poi inseriscili nella voce attiva." : STRUMENTI.find((s) => s[0] === strumento)?.[2]}
             </p>
@@ -494,6 +616,34 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
         </div>
       )}
     </section>
+  );
+}
+
+// scelta del layer: quelli nuovi (arancioni nel programma) e quelli del DWG, più «Nuovo layer…»
+function SceltaLayer({ valore, onCambia, scelta }) {
+  const [nuovo, setNuovo] = useState(null);
+  if (nuovo != null) {
+    const ok = () => { const n = nuovo.trim().replace(/[<>\/\\":;?*|=`]/g, ""); if (n) onCambia(n); setNuovo(null); };
+    return (
+      <span className="layer-nuovo">
+        <input className="campo stretto" autoFocus value={nuovo} placeholder="Nome del layer" onChange={(e) => setNuovo(e.target.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") ok(); if (e.key === "Escape") setNuovo(null); }} />
+        <button className="btn" onClick={ok} disabled={!nuovo.trim()}>OK</button>
+        <button className="link" onClick={() => setNuovo(null)}>annulla</button>
+      </span>
+    );
+  }
+  return (
+    <select className="campo stretto" value={valore} onChange={(e) => (e.target.value === "\u0000nuovo" ? setNuovo("") : onCambia(e.target.value))} aria-label="Layer">
+      <optgroup label="Nuovi">
+        {scelta.nuovi.map((n) => <option key={"n" + n} value={n}>{n}</option>)}
+      </optgroup>
+      {scelta.delDwg.length > 0 && (
+        <optgroup label="Del disegno">
+          {scelta.delDwg.map((n) => <option key={"d" + n} value={n}>{n}</option>)}
+        </optgroup>
+      )}
+      <option value={"\u0000nuovo"}>Nuovo layer…</option>
+    </select>
   );
 }
 

@@ -14,6 +14,10 @@ crate-type = ["cdylib", "rlib"]
 acadrust = { version = "=0.6.9", default-features = false }
 wasm-bindgen = "=0.2.130"
 
+[features]
+# scrittura DWG/DXF (scrivi): modulo a parte, caricato solo quando si scarica un disegno
+scrittura = []
+
 [profile.release]
 opt-level = "s"
 lto = true
