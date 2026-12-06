@@ -304,7 +304,7 @@ export function strumentiDisegno({ getC, setC, getModelli, avviso, online = fals
       name: "leggi_note_disegno",
       description: "Legge le note che l'utente ha lasciato sui disegni del computo per indicarti cosa fare (es. un riquadro su una facciata con «cappotto su questa facciata»). Per ogni nota: testo, numero e, per un riquadro, base × altezza in metri, elementi contenuti per layer, figure chiuse con area (es. aperture), figure uguali ripetute contate (es. pannelli fotovoltaici disegnati come rettangoli), blocchi contati, quote e testi; per un punto gli elementi indicati, il locale (figura chiusa) che lo contiene e i testi vicini. Nel programma desktop allega anche un'immagine della zona di ogni nota, per vedere cosa sono gli elementi. Se c'è scala_sospetta fermati e chiedi all'utente di correggere l'unità. Poi esegui quanto chiesto (conta gli elementi da figure_uguali o blocchi e usa le loro misure, es. pannelli × area; cerca le voci nel prezzario con più parole chiave, usa aggiungi_misure_da_disegno con «nota», o con riquadro_nota per misurare il riquadro stesso; aperture a dedurre con altre_misure.par = -1), spiega all'utente cosa hai misurato e segna la nota come fatta con aggiorna_nota_disegno.",
       inputSchema: { type: "object", properties: { disegno: { type: "string", description: "id del disegno; se manca, tutti i disegni del computo" }, anche_fatte: { type: "boolean", description: "includi le note già segnate come fatte" } } },
-      execute: ({ disegno: id, anche_fatte }) => {
+      execute: async ({ disegno: id, anche_fatte }) => {
         const c = getC();
         if (!c) throw new Error("in ComputoTecnico non c'è nessun computo aperto");
         const ds = id ? [disegno(id).d] : c.disegni ?? [];
@@ -321,7 +321,7 @@ export function strumentiDisegno({ getC, setC, getModelli, avviso, online = fals
           if (immagine) for (const n of note) {
             if (immagini.length >= 6) break;
             let dati = null;
-            try { dati = immagine(m, f, n); } catch { dati = null; }
+            try { dati = await immagine(m, f, n); } catch { dati = null; }
             if (dati) { immagini.push({ dati, mime: "image/png" }); out.at(-1).note.find((x) => x.numero === n.num).immagine = "immagine " + immagini.length + " allegata"; }
           }
         }
