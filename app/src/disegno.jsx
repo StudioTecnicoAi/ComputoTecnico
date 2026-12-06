@@ -30,6 +30,9 @@ const STRUMENTI = [
   ["cal", "Calibra scala", "Clic su due punti di cui conosci la distanza reale, poi inseriscila.", <Icona d="M3 10h14M3 7v6M17 7v6M7 9v2M10 8.5v3M13 9v2" />],
 ];
 
+// la barra è divisa in gruppi: vista, misure (vanno nel computo), disegno (va nel DWG scaricato), note per l'AI
+const GRUPPI = [["vista", "Vista", ["sel", "mano"]], ["misura", "Misura", ["len", "area", "n", "cal"]], ["disegno", "Disegno", ["linea", "pol"]], ["ai", "Note per l'AI", ["nota"]]];
+
 const NESSUNA = [];
 
 export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lavoro, setDisegni, inserisci, ricollega, ricollegaRiga, annullaRicollega, evidReq, toast, aggiornaCollegate, puoAsset, scaricaDisegno }) {
@@ -370,20 +373,36 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
           )}
         </div>
         <div className="strumenti" role="toolbar" aria-label="Strumenti">
-          {STRUMENTI.map(([k, nome, aiuto, ico]) => (
-            <button key={k} className={"str" + (strumento === k ? " on" : "")} aria-pressed={strumento === k} title={nome + " — " + aiuto} onClick={() => scegliStrumento(k)} disabled={!m}>
-              {ico}<span>{nome}</span>
-            </button>
+          {GRUPPI.map(([g, titolo, chiavi]) => (
+            <div key={g} className={"str-gruppo " + g} role="group" aria-label={titolo}>
+              <span className="str-tit">{titolo}</span>
+              <div className="str-btn">
+                {chiavi.map((k) => {
+                  const [, nome, aiuto, ico] = STRUMENTI.find((s) => s[0] === k);
+                  return (
+                    <button key={k} className={"str" + (strumento === k ? " on" : "")} aria-pressed={strumento === k} title={nome + " — " + aiuto} onClick={() => scegliStrumento(k)} disabled={!m}>
+                      {ico}<span>{nome}</span>
+                    </button>
+                  );
+                })}
+                {g === "vista" && (
+                  <>
+                    <button className="str" title="Mostra tutto il disegno" onClick={() => vRef.current.estensione()} disabled={!m}>
+                      <Icona d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4" /><span>Tutto</span>
+                    </button>
+                    <button className={"str" + (layerAperti ? " on" : "")} onClick={() => { setLayerAperti((x) => !x); setNoteAperte(false); }} disabled={!m} aria-pressed={layerAperti}>
+                      <Icona d="M10 3l7 4-7 4-7-4zM3 11l7 4 7-4" /><span>Layer</span>
+                    </button>
+                  </>
+                )}
+                {g === "ai" && (
+                  <button className={"str" + (noteAperte ? " on" : "")} title="Le note per l'AI su questo disegno" onClick={() => { setNoteAperte((x) => !x); setLayerAperti(false); }} disabled={!m} aria-pressed={noteAperte}>
+                    <Icona d="M5 3h10v14l-5-3-5 3z" /><span>Note{noteAperteN ? " (" + noteAperteN + ")" : ""}</span>
+                  </button>
+                )}
+              </div>
+            </div>
           ))}
-          <button className="str" title="Mostra tutto il disegno" onClick={() => vRef.current.estensione()} disabled={!m}>
-            <Icona d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4" /><span>Tutto</span>
-          </button>
-          <button className={"str" + (layerAperti ? " on" : "")} onClick={() => { setLayerAperti((x) => !x); setNoteAperte(false); }} disabled={!m} aria-pressed={layerAperti}>
-            <Icona d="M10 3l7 4-7 4-7-4zM3 11l7 4 7-4" /><span>Layer</span>
-          </button>
-          <button className={"str" + (noteAperte ? " on" : "")} title="Le note per l'AI su questo disegno" onClick={() => { setNoteAperte((x) => !x); setLayerAperti(false); }} disabled={!m} aria-pressed={noteAperte}>
-            <Icona d="M5 3h10v14l-5-3-5 3z" /><span>Note{noteAperteN ? " (" + noteAperteN + ")" : ""}</span>
-          </button>
         </div>
       </div>
 
