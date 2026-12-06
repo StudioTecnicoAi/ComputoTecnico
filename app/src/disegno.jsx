@@ -4,7 +4,7 @@ import { Visore } from "./visore.js";
 import { fmt, CAMPI } from "./calc.js";
 
 export { UNITA, SCELTE_UNITA, lunghezzaPunti, areaPunti, fattoreIniziale, grezzoDa, applicaRegola } from "./misureDisegno.js";
-import { UNITA, SCELTE_UNITA, lunghezzaPunti, areaPunti, fattoreIniziale, grezzoDa, applicaRegola, entiNelRiquadro, controllaScala, togliVertice, minimoPunti } from "./misureDisegno.js";
+import { UNITA, SCELTE_UNITA, lunghezzaPunti, areaPunti, fattoreIniziale, grezzoDa, applicaRegola, entiNelRiquadro, controllaScala, togliVertice, minimoPunti, arrotondaPunti, contorno } from "./misureDisegno.js";
 const R4 = (v) => Math.round(v * 1e4) / 1e4;
 const R3 = (v) => Math.round(v * 1000) / 1000;
 const UM = { len: "m", area: "m²", n: "cad" };
@@ -22,7 +22,7 @@ const STRUMENTI = [
   ["sel", "Seleziona", "Clic su un elemento (Maiusc per aggiungere), trascina per selezionare un'area. Clic dentro una stanza o un retino prende l'area chiusa più piccola.", <Icona d="M4 3l11 6-5 1.5L8 16z" />],
   ["mano", "Sposta", "Trascina per spostare la vista (oppure tieni premuto Spazio, o usa il tasto centrale).", <Icona d="M7 9V4.5a1.2 1.2 0 012.4 0V9m0-1V3.5a1.2 1.2 0 012.4 0V9m0-.5V5a1.2 1.2 0 012.4 0v6c0 3-2 5.5-5 5.5S5 15 4 13l-1.2-2.6a1.2 1.2 0 012-1.2L7 11" />],
   ["len", "Lunghezza", "Clic sui punti (aggancio a estremi, intersezioni, punti medi e linee; Alt lo disattiva, Maiusc per l'orto). Doppio clic o Invio per chiudere, Backspace toglie l'ultimo punto. Poi trascina i vertici per correggere.", <Icona d="M3 15L9 6l4 6 4-8" />],
-  ["area", "Area", "Clic sui vertici del poligono (Maiusc per l'orto). Doppio clic o Invio per chiudere. Poi trascina i vertici, trascina il «+» a metà lato per aggiungerne uno, doppio clic o tasto destro su un vertice per toglierlo.", <Icona d="M4 15l2-10 9 2 1 8z" />],
+  ["area", "Area", "Clic sui vertici del poligono (Maiusc per l'orto). Doppio clic o Invio per chiudere. Poi trascina i vertici, trascina il «+» a metà lato per aggiungerne uno (tasto destro sul «+» per farne un arco), doppio clic o tasto destro su un vertice per toglierlo.", <Icona d="M4 15l2-10 9 2 1 8z" />],
   ["n", "Conteggio", "Clic su ogni elemento da contare. Invio per chiudere. I punti si possono trascinare o togliere con doppio clic.", <Icona d="M6 6.5a1.6 1.6 0 110 .1M14 6.5a1.6 1.6 0 110 .1M10 13.5a1.6 1.6 0 110 .1" />],
   ["nota", "Nota", "Nota per l'AI: clic su un punto o un elemento, oppure trascina un riquadro su una zona (es. una facciata) e scrivi cosa fare. Poi in chat chiedi all'AI di guardare le note sul disegno.", <Icona d="M4 4h12v9H9l-4 3v-3H4z" />],
   ["cal", "Calibra scala", "Clic su due punti di cui conosci la distanza reale, poi inseriscila.", <Icona d="M3 10h14M3 7v6M17 7v6M7 9v2M10 8.5v3M13 9v2" />],
@@ -128,7 +128,7 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
     const d = mostra.dwg;
     const hs = d.regola ? applicaRegola(m, d.regola) : d.h;
     const v = vRef.current;
-    setTimeout(() => v.zoomSu(v.bbDi(hs, d.pt)), 30);
+    setTimeout(() => v.zoomSu(v.bbDi(hs, d.pt && contorno(d.pt, d.k === "area"))), 30);
   }, [mostra, m]);
   // «Modifica sul disegno» di una riga misurata a mano: si riapre la sua forma con i vertici modificabili
   const formaDaModificare = ricollega?.dwg?.pt?.length ? ricollega.dwg : null;
@@ -139,7 +139,7 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
     setStrumento(d.k); setAttivo(null); setSel([]); setMostra(null); setCal(null);
     setFinito({ k: d.k, pt: d.pt.map((p) => [...p]), id: Date.now() });
     const v = vRef.current;
-    setTimeout(() => v.zoomSu(v.bbDi([], d.pt)), 30);
+    setTimeout(() => v.zoomSu(v.bbDi([], contorno(d.pt, d.k === "area"))), 30);
   }, [chiaveRic, m, dSel?.id]);
 
   const onPuntoRef = useRef();
@@ -471,7 +471,7 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
           {ricollega && (
             <div className="cal ricollega-banner">
               {formaDaModificare ? (
-                <span>Modifica la riga «{ricollega.desc || "senza descrizione"}»: trascina i vertici, trascina il «+» a metà lato per aggiungerne uno, doppio clic su un vertice per toglierlo, poi conferma qui sotto.</span>
+                <span>Modifica la riga «{ricollega.desc || "senza descrizione"}»: trascina i vertici, trascina il «+» a metà lato per aggiungerne uno o tasto destro sul «+» per farne un arco, doppio clic su un vertice per toglierlo, poi conferma qui sotto.</span>
               ) : (
                 <span>Ricollega la riga «{ricollega.desc || "senza descrizione"}»: seleziona sul disegno gli elementi giusti (o misura a mano), poi conferma qui sotto.</span>
               )}
@@ -534,12 +534,12 @@ function Inserimento({ ricollega, ricollegaRiga, colIniz, modificaForma, sorgent
     const regolaOk = !man && !perElem && regola;
     let righe;
     if (ricollega) {
-      const r = man ? riga(desc, grezzo, { pt: sorgente.pt.map(([x, y]) => [Math.round(x * 1e4) / 1e4, Math.round(y * 1e4) / 1e4]) }) : riga(desc, grezzo, { h: usate.map((e) => e.h), ...(regolaOk ? { regola } : {}) });
+      const r = man ? riga(desc, grezzo, { pt: arrotondaPunti(sorgente.pt) }) : riga(desc, grezzo, { h: usate.map((e) => e.h), ...(regolaOk ? { regola } : {}) });
       ricollegaRiga(r);
       annulla();
       return;
     }
-    if (man) righe = [riga(desc, grezzo, { pt: sorgente.pt.map(([x, y]) => [Math.round(x * 1e4) / 1e4, Math.round(y * 1e4) / 1e4]) })];
+    if (man) righe = [riga(desc, grezzo, { pt: arrotondaPunti(sorgente.pt) })];
     else if (perElem && usate.length > 1) {
       righe = usate.map((e, i) => riga(desc + " – " + (i + 1), k === "len" ? e.len : k === "area" ? e.area : 1, { h: [e.h] }));
     } else righe = [riga(desc, grezzo, { h: usate.map((e) => e.h), ...(regolaOk ? { regola } : {}) })];
@@ -562,7 +562,7 @@ function Inserimento({ ricollega, ricollegaRiga, colIniz, modificaForma, sorgent
           </>
         )}
         {man && <span><b>{NOMI[k]}</b> misurata · {sorgente.pt.length} punti</span>}
-        {man && <span className="ins-tipi">{k === "n" ? "Trascina un punto per spostarlo, doppio clic per toglierlo" : "Trascina i vertici per correggere · «+» a metà lato aggiunge un vertice · doppio clic, tasto destro o Canc lo toglie"}</span>}
+        {man && <span className="ins-tipi">{k === "n" ? "Trascina un punto per spostarlo, doppio clic per toglierlo" : "Trascina i vertici per correggere · «+» a metà lato aggiunge un vertice, tasto destro sul «+» lo trasforma in arco (trascina per curvarlo) · doppio clic, tasto destro o Canc toglie un vertice"}</span>}
         {regola && !man && <span className="regola" title="Se carichi una nuova versione del disegno, la selezione viene rifatta con la stessa regola">regola: {regola.tipo === "blocco" ? "blocco " + regola.nome : "layer " + regola.layers.join(", ") + (regola.tipi ? " (stesso tipo)" : "")}</span>}
         {!man && (
           <span className="ins-simili">

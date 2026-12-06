@@ -129,7 +129,10 @@ Tenendo **Maiusc** il tratto resta orizzontale o verticale (orto). Mentre disegn
 la lunghezza del tratto in corso.
 
 **Correggere una misura.** Dopo averla chiusa, trascina un vertice per spostarlo, trascina il **+** a metà
-di un lato per aggiungere un vertice, e togline uno con doppio clic, tasto destro o **Canc**. Il valore si
+di un lato per aggiungere un vertice, e togline uno con doppio clic, tasto destro o **Canc**. Per un lato
+curvo (muro ad arco, bovindo) fai clic con il tasto destro sul **+**: il lato diventa un arco, e trascinando
+la sua maniglia ne cambi la curvatura (un altro clic destro lo raddrizza). Anche **Ctrl** mentre trascini il
+**+** curva il lato invece di aggiungere un vertice. Lunghezze e aree tengono conto dell'arco. Il valore si
 aggiorna mentre muovi. Per una riga già inserita, clic su **✎** accanto a **DWG** nella riga: la forma si
 riapre sul disegno, la correggi e confermi con **Aggiorna la riga**.
 
