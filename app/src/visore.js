@@ -77,6 +77,7 @@ export class Visore {
     const tol = 6 / this.s;
     let best = null, bd = tol * tol;
     for (const el of this.elementi) {
+      if (el.nascosto) continue;
       const c = contorno(el.pt, el.chiuso);
       const n = el.chiuso ? c.length : c.length - 1;
       for (let i = 0; i < n; i++) {
@@ -292,7 +293,7 @@ export class Visore {
     }
     // linee e polilinee disegnate qui: vertici come estremi, lati dritti per intersezioni, punti medi e linea
     for (const el of this.elementi) {
-      if (el.id === this.elSel && this.attivo?.fermo) continue; // quello in modifica è già tra i vertici della misura
+      if (el.nascosto || (el.id === this.elSel && this.attivo?.fermo)) continue; // spento, o già tra i vertici della misura
       const n = el.pt.length, lati = el.chiuso && n > 2 ? n : n - 1;
       el.pt.forEach(([qx, qy]) => prova(qx, qy, "fine"));
       for (let i = 0; i < lati; i++) {
@@ -536,8 +537,8 @@ export class Visore {
       ctx.lineJoin = "round"; ctx.lineCap = "round";
       for (const el of this.elementi) {
         const sel = el.id === this.elSel;
-        if (sel && this.attivo?.fermo) continue; // la disegna la modifica, con le maniglie
-        ctx.strokeStyle = "#F28C28"; ctx.lineWidth = sel ? 3 : 1.6;
+        if (el.nascosto || (sel && this.attivo?.fermo)) continue; // layer spento, o la disegna la modifica con le maniglie
+        ctx.strokeStyle = el.colore || "#F28C28"; ctx.lineWidth = sel ? 3 : 1.6;
         ctx.beginPath();
         contorno(el.pt, el.chiuso).forEach(([x, y], i) => { const [a, b] = this.aSchermo(x, y); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); });
         if (el.chiuso) ctx.closePath();

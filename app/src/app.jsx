@@ -1381,7 +1381,8 @@ function App() {
     return id;
   };
 
-  // «Scarica DWG/DXF»: il file originale con le linee e polilinee disegnate qui, sul layer COMPUTOTECNICO.
+  // «Scarica DWG/DXF»: il file originale con le linee e polilinee disegnate qui, ognuna sul suo layer
+  // (COMPUTOTECNICO se non scelto; i layer nuovi si creano arancioni).
   // Se il file non è stato aperto in questa sessione lo si chiede all'utente (nel computo c'è solo il disegno convertito).
   const chiediOriginale = (d) => new Promise((res) => {
     const inp = document.createElement("input");
@@ -1398,14 +1399,16 @@ function App() {
       if (!o) return;
       originaliRef.current[d.id] = o;
     }
-    const geo = [];
+    const geo = [], layers = [];
     for (const e of d.elementi ?? []) {
       if (e.pt.length < 2) continue;
-      geo.push(e.chiuso ? 1 : 0, e.pt.length);
+      const l = (e.layer || "COMPUTOTECNICO").replace(/\n/g, " ");
+      if (!layers.includes(l)) layers.push(l);
+      geo.push(e.chiuso ? 1 : 0, layers.indexOf(l), e.pt.length);
       for (const p of e.pt) geo.push(p[0], p[1], p[2] || 0);
     }
     const dati = o.dati.slice(0);
-    const r = await dwgScrivi({ dati, geo, layer: "COMPUTOTECNICO", colore: 30, formato }, [dati], { avvio: "Preparo il " + formato.toUpperCase() + "…", scrivo: "Scrivo il " + formato.toUpperCase() + "…" });
+    const r = await dwgScrivi({ dati, geo, layers: layers.join("\n"), colore: 30, formato }, [dati], { avvio: "Preparo il " + formato.toUpperCase() + "…", scrivo: "Scrivo il " + formato.toUpperCase() + "…" });
     if (!r.ok) { toast("Non riesco a scrivere il " + formato.toUpperCase() + ": " + r.errore + (formato === "dwg" ? " · prova con il DXF" : "")); return; }
     const base = d.nome.replace(/\.(dwg|dxf)$/i, "");
     await scarica(base + "-computotecnico." + formato, new Blob([r.dati], { type: formato === "dwg" ? "application/acad" : "application/dxf" }));

@@ -36,12 +36,12 @@ export function leggi(dati, nome) {
 /**
  * @param {Uint8Array | number[]} dati
  * @param {Float64Array | number[]} geo
- * @param {string} layer
+ * @param {string} layers
  * @param {number} colore
  * @param {string} formato
  * @returns {Uint8Array}
  */
-export function scrivi(dati, geo, layer, colore, formato) {
+export function scrivi(dati, geo, layers, colore, formato) {
     const val5 = +colore;
     let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3;
     try {
@@ -49,7 +49,7 @@ export function scrivi(dati, geo, layer, colore, formato) {
         len0 = WASM_VECTOR_LEN;
         ptr1 = passArrayF64ToWasm0(geo, wasm.__wbindgen_malloc);
         len1 = WASM_VECTOR_LEN;
-        ptr2 = passStringToWasm0(layer, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        ptr2 = passStringToWasm0(layers, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         len2 = WASM_VECTOR_LEN;
         ptr3 = passStringToWasm0(formato, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         len3 = WASM_VECTOR_LEN;

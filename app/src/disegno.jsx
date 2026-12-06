@@ -34,6 +34,8 @@ const STRUMENTI = [
 const GRUPPI = [["vista", "Vista", ["sel", "mano"]], ["misura", "Misura", ["len", "area", "n", "cal"]], ["disegno", "Disegno", ["linea", "pol"]], ["ai", "Note per l'AI", ["nota"]]];
 
 const NESSUNA = [];
+const LAYER_DEF = "COMPUTOTECNICO";
+const ARANCIO = "#F28C28";
 
 export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lavoro, setDisegni, inserisci, ricollega, ricollegaRiga, annullaRicollega, evidReq, toast, aggiornaCollegate, puoAsset, scaricaDisegno }) {
   const disegni = c?.disegni ?? [];
@@ -64,6 +66,8 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
   const [elBozza, setElBozza] = useState(null); // vertici dell'elemento selezionato mentre li si trascina
   const bozzaRef = useRef(null);
   const elCorrente = elSel != null ? elementi.find((e) => e.id === elSel) ?? null : null;
+  // layer su cui si disegna (salvato con il disegno): uno del DWG o uno nuovo, COMPUTOTECNICO se non scelto
+  const layerCorrente = dSel?.layerDisegno || LAYER_DEF;
   const fileRef = useRef(null);
   const sostituisciRef = useRef(null);
 
@@ -102,7 +106,16 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
     setSel([]); setAttivo(null); setFinito(null); setRegola(null); setElSel(null);
   }, [m]);
   useEffect(() => { setElBozza(null); bozzaRef.current = null; }, [elSel]);
-  useEffect(() => vRef.current.setElementi(elBozza && elCorrente ? elementi.map((e) => (e.id === elSel ? { ...e, pt: elBozza } : e)) : elementi, elSel), [elementi, elSel, elBozza]);
+  // agli elementi su un layer del DWG si dà il colore del layer (e si nascondono con lui), agli altri l'arancione
+  const layerIdx = useMemo(() => new Map((m?.layers ?? []).map((l, i) => [l.n.toUpperCase(), i])), [m]);
+  useEffect(() => {
+    const es = elementi.map((e) => {
+      const i = layerIdx.get((e.layer || LAYER_DEF).toUpperCase());
+      const c = i != null ? m.layers[i].c : ARANCIO;
+      return { ...e, ...(e.id === elSel && elBozza ? { pt: elBozza } : {}), colore: !c || c === "#000000" ? "#e8e8e8" : c, nascosto: i != null && !vis[i] };
+    });
+    vRef.current.setElementi(es, elSel);
+  }, [elementi, elSel, elBozza, layerIdx, vis]);
   useEffect(() => vRef.current.setVis(vis), [vis]);
   useEffect(() => vRef.current.setSel(new Set(sel)), [sel]);
   useEffect(() => vRef.current.setStrumento(strumento), [strumento]);
@@ -110,7 +123,15 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
   useEffect(() => vRef.current.setAttivo(attivo ? { ...attivo, fermo: false, modificabile: true } : finito ? { pt: finito.pt, chiuso: finito.k === "area", conta: finito.k === "n", fermo: true, modificabile: true } : elCorrente ? { pt: elBozza ?? elCorrente.pt, chiuso: elCorrente.chiuso, fermo: true, modificabile: true } : cal ? { pt: cal.pt, fermo: cal.pt.length >= 2 } : null), [attivo, finito, cal, elCorrente, elBozza]);
   // --- linee e polilinee disegnate: si salvano nel computo (Ctrl+Z le annulla)
   const cambiaElementi = (fn) => dSel && setDisegni((ds) => ds.map((d) => (d.id === dSel.id ? { ...d, elementi: fn(d.elementi ?? []) } : d)));
-  const aggiungiElemento = (pt, chiuso) => cambiaElementi((es) => [...es, { id: "e" + (Math.max(0, ...es.map((e) => +String(e.id).slice(1) || 0)) + 1), pt: arrotondaPunti(pt), chiuso }]);
+  const aggiungiElemento = (pt, chiuso) => cambiaElementi((es) => [...es, { id: "e" + (Math.max(0, ...es.map((e) => +String(e.id).slice(1) || 0)) + 1), pt: arrotondaPunti(pt), chiuso, layer: layerCorrente }]);
+  const cambiaLayerElemento = (id, layer) => cambiaElementi((es) => es.map((e) => (e.id === id ? { ...e, layer } : e)));
+  const cambiaLayerCorrente = (layer) => dSel && setDisegni((ds) => ds.map((d) => (d.id === dSel.id ? { ...d, layerDisegno: layer } : d)));
+  // layer tra cui scegliere: quelli nuovi già usati qui, poi quelli del DWG
+  const layerScelta = useMemo(() => {
+    const delDwg = (m?.layers ?? []).filter((l) => l.usato || !l.off).map((l) => l.n).sort((a, z) => a.localeCompare(z, "it"));
+    const nuovi = [...new Set([LAYER_DEF, layerCorrente, ...elementi.map((e) => e.layer || LAYER_DEF)])].filter((n) => !layerIdx.has(n.toUpperCase()));
+    return { nuovi, delDwg };
+  }, [m, elementi, layerCorrente, layerIdx]);
   const salvaElemento = (id, pt) => cambiaElementi((es) => es.map((e) => (e.id === id ? { ...e, pt: arrotondaPunti(pt) } : e)));
   const eliminaElemento = (id) => { cambiaElementi((es) => es.filter((e) => e.id !== id)); setElSel(null); };
   const verticiRef = useRef();
@@ -558,12 +579,20 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
             </div>
           )}
           {sorgente && <Inserimento ricollega={ricollega} ricollegaRiga={ricollegaRiga} key={finito ? "m" + finito.id : "s" + sel.join(",").slice(0, 200)} colIniz={formaDaModificare && finito?.k === formaDaModificare.k ? formaDaModificare.c : null} modificaForma={!!formaDaModificare} sorgente={sorgente} riep={riep} sel={sel} regola={regola} f={f} m={m} dSel={dSel} voce={voce} inserisci={inserisci} annulla={() => { setFinito(null); setSel([]); setRegola(null); }} selLayer={selLayer} selBlocco={selBlocco} selStessoTipo={selStessoTipo} notaSu={notaSuSelezione} />}
+          {!sorgente && !elCorrente && (strumento === "linea" || strumento === "pol") && (
+            <div className="layer-dis">
+              <span className="lbl">Disegna sul layer</span>
+              <SceltaLayer valore={layerCorrente} onCambia={cambiaLayerCorrente} scelta={layerScelta} />
+              <span className="aiuto">Un layer del DWG o uno nuovo: nel DWG/DXF scaricato gli elementi stanno lì.</span>
+            </div>
+          )}
           {!sorgente && elCorrente && (
             <div className="ins el-sel">
               <div className="ins-riep">
                 <span><b>{elCorrente.chiuso ? "Polilinea chiusa" : elCorrente.pt.length === 2 && !elCorrente.pt[0][2] ? "Linea" : "Polilinea"}</b> · {elCorrente.pt.length} vertici</span>
                 <span>L <b className="mono">{fmt(lunghezzaPunti(elBozza ?? elCorrente.pt, elCorrente.chiuso) * f, 2)}</b> m</span>
                 {elCorrente.chiuso && <span>A <b className="mono">{fmt(areaPunti(elBozza ?? elCorrente.pt) * f * f, 2)}</b> m²</span>}
+                <span className="layer-dis">layer <SceltaLayer valore={elCorrente.layer || LAYER_DEF} onCambia={(l) => cambiaLayerElemento(elCorrente.id, l)} scelta={layerScelta} /></span>
                 <span className="ins-tipi">Trascina i vertici · «+» a metà lato aggiunge un vertice, tasto destro sul «+» fa un arco · doppio clic o tasto destro su un vertice lo toglie · Canc elimina</span>
               </div>
               <div className="ins-azioni">
@@ -587,6 +616,34 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
         </div>
       )}
     </section>
+  );
+}
+
+// scelta del layer: quelli nuovi (arancioni nel programma) e quelli del DWG, più «Nuovo layer…»
+function SceltaLayer({ valore, onCambia, scelta }) {
+  const [nuovo, setNuovo] = useState(null);
+  if (nuovo != null) {
+    const ok = () => { const n = nuovo.trim().replace(/[<>\/\\":;?*|=`]/g, ""); if (n) onCambia(n); setNuovo(null); };
+    return (
+      <span className="layer-nuovo">
+        <input className="campo stretto" autoFocus value={nuovo} placeholder="Nome del layer" onChange={(e) => setNuovo(e.target.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Enter") ok(); if (e.key === "Escape") setNuovo(null); }} />
+        <button className="btn" onClick={ok} disabled={!nuovo.trim()}>OK</button>
+        <button className="link" onClick={() => setNuovo(null)}>annulla</button>
+      </span>
+    );
+  }
+  return (
+    <select className="campo stretto" value={valore} onChange={(e) => (e.target.value === "\u0000nuovo" ? setNuovo("") : onCambia(e.target.value))} aria-label="Layer">
+      <optgroup label="Nuovi">
+        {scelta.nuovi.map((n) => <option key={"n" + n} value={n}>{n}</option>)}
+      </optgroup>
+      {scelta.delDwg.length > 0 && (
+        <optgroup label="Del disegno">
+          {scelta.delDwg.map((n) => <option key={"d" + n} value={n}>{n}</option>)}
+        </optgroup>
+      )}
+      <option value={"\u0000nuovo"}>Nuovo layer…</option>
+    </select>
   );
 }
 

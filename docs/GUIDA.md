@@ -143,8 +143,13 @@ la polilinea si chiude). Aggancio e orto funzionano come nelle misure. Gli eleme
 si salvano nel computo insieme al disegno (Ctrl+Z li annulla). Con **Seleziona** fai clic su uno di essi per
 spostarne i vertici, aggiungerne, farne archi, cancellarlo (**Canc**) o usarlo come misura.
 
-**Scaricare il disegno.** **Scarica DWG** (o **DXF**) salva il file originale con in più i tuoi elementi, sul
-layer **COMPUTOTECNICO**. Se il disegno non è stato aperto in questa sessione, il programma ti chiede di
+**Layer.** Con Linea o Polilinea attive, sotto il disegno scegli **Disegna sul layer**: uno dei layer del DWG
+(l'elemento prende il suo colore e si nasconde con lui) oppure uno nuovo (**Nuovo layer…**, arancione nel
+programma). Se non scegli nulla si usa **COMPUTOTECNICO**. Il layer di un elemento già disegnato si cambia
+selezionandolo.
+
+**Scaricare il disegno.** **Scarica DWG** (o **DXF**) salva il file originale con in più i tuoi elementi,
+ognuno sul suo layer: quelli nuovi vengono creati, quelli del disegno restano come sono. Se il disegno non è stato aperto in questa sessione, il programma ti chiede di
 scegliere di nuovo il file originale: nel computo è salvato solo il disegno convertito per la visualizzazione.
 Il file è riscritto dal programma: controllalo nel tuo CAD prima di consegnarlo, e se un DWG desse problemi
 usa il DXF.

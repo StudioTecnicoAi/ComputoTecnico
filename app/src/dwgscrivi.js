@@ -7,12 +7,12 @@ const BASE = new URL("./", self.location.href).href;
 let pronto = null;
 
 self.onmessage = async (ev) => {
-  const { id, dati, geo, layer, colore, formato } = ev.data;
+  const { id, dati, geo, layers, colore, formato } = ev.data;
   try {
     if (!pronto) { self.postMessage({ id, stato: "avvio" }); pronto = initRs({ module_or_path: BASE + "ctdwg_scrivi_bg.wasm" }); }
     await pronto;
     self.postMessage({ id, stato: "scrivo" });
-    const out = scrivi(new Uint8Array(dati), new Float64Array(geo), layer, colore, formato);
+    const out = scrivi(new Uint8Array(dati), new Float64Array(geo), layers, colore, formato);
     self.postMessage({ id, ok: true, dati: out.buffer }, [out.buffer]);
   } catch (e) {
     self.postMessage({ id, ok: false, errore: String(e?.message || e) });

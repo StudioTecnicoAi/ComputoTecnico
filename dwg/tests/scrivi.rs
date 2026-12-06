@@ -6,16 +6,20 @@ use ctdwg::{apri, scrivi_con_aggiunte};
 fn aggiunte_in_dxf_e_dwg() {
     let dati = std::fs::read("../docs/esempio/pianta-esempio.dxf").unwrap();
     let prima = apri(dati.clone(), None).unwrap().entities().count();
-    // una linea e un rettangolo chiuso con un lato ad arco
-    let geo = [0.0, 2.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0,
-               1.0, 4.0, 0.0, 0.0, 0.0, 50.0, 0.0, 0.0, 50.0, 50.0, 1.0, 0.0, 50.0, 0.0];
+    // una linea su un layer nuovo e un rettangolo chiuso con un lato ad arco su un layer che il disegno ha già
+    let doc0 = apri(dati.clone(), None).unwrap();
+    let esistente = doc0.entities().next().unwrap().common().layer.clone();
+    let layers = format!("COMPUTOTECNICO\n{esistente}");
+    let geo = [0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 100.0, 0.0, 0.0,
+               1.0, 1.0, 4.0, 0.0, 0.0, 0.0, 50.0, 0.0, 0.0, 50.0, 50.0, 1.0, 0.0, 50.0, 0.0];
     for f in ["dxf", "dwg"] {
-        let out = scrivi_con_aggiunte(dati.clone(), &geo, "COMPUTOTECNICO", 6, f).unwrap();
+        let out = scrivi_con_aggiunte(dati.clone(), &geo, &layers, 6, f).unwrap();
         if f == "dwg" { std::fs::write("/tmp/prova-aggiunte.dwg", &out).unwrap(); } else { std::fs::write("/tmp/prova-aggiunte.dxf", &out).unwrap(); }
         let doc = apri(out, None).unwrap();
-        let dopo: Vec<_> = doc.entities().filter(|e| e.common().layer == "COMPUTOTECNICO").collect();
+        let nuove = doc.entities().filter(|e| e.common().layer == "COMPUTOTECNICO").count();
         assert_eq!(doc.entities().count(), prima + 2, "{f}");
-        assert_eq!(dopo.len(), 2, "{f}");
+        assert_eq!(nuove, 1, "{f}");
+        assert_eq!(doc.layers.iter().count(), doc0.layers.iter().count() + 1, "{f}: un solo layer nuovo");
         assert!(doc.layers.contains("COMPUTOTECNICO"));
     }
 }
@@ -24,7 +28,7 @@ fn aggiunte_in_dxf_e_dwg() {
 #[test]
 #[ignore]
 fn giro_dwg_veri() {
-    let geo = [1.0, 3.0, 0.0, 0.0, 0.0, 10.0, 0.0, 0.5, 10.0, 10.0, 0.0];
+    let geo = [1.0, 0.0, 3.0, 0.0, 0.0, 0.0, 10.0, 0.0, 0.5, 10.0, 10.0, 0.0];
     for p in std::env::var("CTDWG_FILE").unwrap().split(':') {
         let dati = std::fs::read(p).unwrap();
         let prima = apri(dati.clone(), None).unwrap().entities().count();

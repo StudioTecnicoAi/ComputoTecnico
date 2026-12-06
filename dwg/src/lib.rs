@@ -42,29 +42,33 @@ pub fn versione() -> String {
 }
 
 #[cfg(feature = "scrittura")]
-/// Riscrive il disegno originale con in più gli elementi disegnati in ComputoTecnico, su un layer dedicato.
-/// `geo` è un elenco piatto: per ogni elemento [chiuso (0/1), numero vertici, x, y, bulge, x, y, bulge, ...];
-/// un elemento di due vertici dritti diventa una LINE, gli altri una LWPOLYLINE.
+/// Riscrive il disegno originale con in più gli elementi disegnati in ComputoTecnico.
+/// `layers` sono i nomi dei layer usati, uno per riga; `geo` è un elenco piatto: per ogni elemento
+/// [chiuso (0/1), indice del layer, numero vertici, x, y, bulge, x, y, bulge, ...].
+/// I layer che il disegno non ha ancora si creano con il colore `colore`; quelli esistenti restano come sono.
+/// Un elemento di due vertici dritti diventa una LINE, gli altri una LWPOLYLINE.
 /// `formato` è "dwg" o "dxf"; il DWG esce nella versione del file originale.
-pub fn scrivi_con_aggiunte(dati: Vec<u8>, geo: &[f64], layer: &str, colore: i16, formato: &str) -> Result<Vec<u8>, String> {
+pub fn scrivi_con_aggiunte(dati: Vec<u8>, geo: &[f64], layers: &str, colore: i16, formato: &str) -> Result<Vec<u8>, String> {
     use acadrust::{tables::TableEntry, Color, EntityType, Layer, Line, LwPolyline};
     let mut doc = apri(dati, None)?;
-    if !geo.is_empty() && !doc.layers.contains(layer) {
-        let mut l = Layer::new(layer);
-        l.color = Color::from_index(colore);
-        l.set_handle(doc.allocate_handle());
-        doc.layers.add(l).map_err(|e| e.to_string())?;
-    }
+    let nomi: Vec<&str> = layers.split('\n').map(|n| n.trim()).collect();
     let mut i = 0usize;
-    while i + 1 < geo.len() {
+    while i + 2 < geo.len() {
         let chiuso = geo[i] != 0.0;
-        let n = geo[i + 1] as usize;
-        i += 2;
+        let layer = nomi.get(geo[i + 1] as usize).copied().filter(|n| !n.is_empty()).unwrap_or("COMPUTOTECNICO");
+        let n = geo[i + 2] as usize;
+        i += 3;
         if i + 3 * n > geo.len() || n < 2 {
             return Err("dati degli elementi incompleti".into());
         }
         let v = &geo[i..i + 3 * n];
         i += 3 * n;
+        if !doc.layers.contains(layer) {
+            let mut l = Layer::new(layer);
+            l.color = Color::from_index(colore);
+            l.set_handle(doc.allocate_handle());
+            doc.layers.add(l).map_err(|e| e.to_string())?;
+        }
         let mut e = if n == 2 && !chiuso && v[2] == 0.0 {
             EntityType::Line(Line::from_coords(v[0], v[1], 0.0, v[3], v[4], 0.0))
         } else {
@@ -89,6 +93,6 @@ pub fn scrivi_con_aggiunte(dati: Vec<u8>, geo: &[f64], layer: &str, colore: i16,
 
 #[cfg(feature = "scrittura")]
 #[wasm_bindgen]
-pub fn scrivi(dati: Vec<u8>, geo: Vec<f64>, layer: &str, colore: i16, formato: &str) -> Result<Vec<u8>, JsValue> {
-    scrivi_con_aggiunte(dati, &geo, layer, colore, formato).map_err(|e| JsValue::from_str(&e))
+pub fn scrivi(dati: Vec<u8>, geo: Vec<f64>, layers: &str, colore: i16, formato: &str) -> Result<Vec<u8>, JsValue> {
+    scrivi_con_aggiunte(dati, &geo, layers, colore, formato).map_err(|e| JsValue::from_str(&e))
 }
