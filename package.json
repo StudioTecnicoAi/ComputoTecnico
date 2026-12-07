@@ -1,6 +1,6 @@
 {
   "name": "computotecnico",
-  "version": "0.1.10",
+  "version": "0.1.11",
   "private": true,
   "description": "ComputoTecnico: editor di computi metrici estimativi con lettura di disegni DWG/DXF, prezzari, SAL e collegamento all'AI via MCP",
   "license": "GPL-3.0-or-later",
