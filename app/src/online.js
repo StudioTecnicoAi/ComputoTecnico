@@ -77,6 +77,14 @@ function collezione(b44, percorso) {
   };
 }
 
+// file compresso (gzip) dei disegni e dei prezzari: a volte il server lo serve già decompresso
+// (Content-Encoding) e il browser lo apre da solo; si decomprime solo se serve
+async function leggiJsonGz(r) {
+  const u = new Uint8Array(await r.arrayBuffer());
+  const gz = u[0] === 0x1f && u[1] === 0x8b;
+  return JSON.parse(gz ? await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).text() : new TextDecoder().decode(u));
+}
+
 // Disegni aperti nel pannello Disegno: il modello già convertito (JSON compresso) va tra i file privati
 // dell'utente, con un record Disegno (visibile solo a lui). Così si riapre con il computo e l'AI collegata
 // lo può leggere dal server, che non sa convertire i DWG.
@@ -94,7 +102,7 @@ function disegni(b44) {
       const { signed_url } = await b44.integrations.Core.CreateFileSignedUrl({ file_uri: r.file_uri, expires_in: 300 });
       const f = await fetch(signed_url);
       if (!f.ok) throw new Error("disegno non raggiungibile");
-      return JSON.parse(await new Response(f.body.pipeThrough(new DecompressionStream("gzip"))).text());
+      return leggiJsonGz(f);
     },
   };
 }
@@ -139,7 +147,7 @@ export async function datiRegionale(id) {
   const { url } = await api("/api/regionali/" + encodeURIComponent(id));
   const r = await fetch(url);
   if (!r.ok) throw new Error("file del prezzario non raggiungibile");
-  return JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).text());
+  return leggiJsonGz(r);
 }
 export async function sonoAdmin() {
   try { return (await window.ctOnline?.utente())?.role === "admin"; } catch { return false; }
