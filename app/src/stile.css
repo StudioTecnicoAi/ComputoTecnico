@@ -222,6 +222,9 @@ textarea.campo{resize:vertical;line-height:1.45}
 .misura-viva{pointer-events:none}.misura-viva button{pointer-events:auto}
 .misura-viva .tratto{font-size:13px;color:#5dff7a;font-weight:500}
 .chip-dwg.modifica{padding:1px 4px;letter-spacing:0}
+.chiedi-scala{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:5;width:min(440px,calc(100% - 24px));background:var(--panel);color:var(--fg);border:1px solid var(--acc);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.35);padding:12px 14px;display:grid;gap:8px;font-size:13px;line-height:1.4}
+.chiedi-scala p{margin:0}
+.chiedi-scala .riga{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .dwg-piede{border-top:1px solid var(--line);padding:8px 12px 10px;display:grid;gap:8px;max-height:46%;overflow:auto}
 .scala{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .avv-unita{font-size:11px;color:var(--rosso);border:1px solid var(--rosso);border-radius:4px;padding:0 5px}
@@ -746,3 +749,13 @@ button.link{color:var(--verde);text-decoration:underline;text-underline-offset:3
 .nota-dlg .nd-ctx{font-size:11.5px;color:var(--muted)}
 .nota-dlg textarea{width:100%;box-sizing:border-box;resize:vertical;font:inherit}
 .nd-azioni{display:flex;gap:6px;justify-content:flex-end}
+/* piano gratuito del desktop */
+.modale-sfondo{position:fixed;inset:0;z-index:60;background:rgba(10,17,32,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+.modale{background:var(--panel);color:var(--fg);border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.35);padding:18px 20px;max-width:480px;display:grid;gap:10px;font-size:14px;line-height:1.5}
+.modale h2{margin:0;font-family:var(--f-tit);font-size:22px}
+.modale p{margin:0}
+.modale-azioni{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.modale-azioni a.btn{text-decoration:none}
+.home-piano{margin:0 0 12px;padding:8px 12px;border-radius:6px;background:var(--acc-tenue);color:var(--fg);font-size:13px}
+.home-piano.pieno{border:1px solid var(--acc)}
+.home-piano a{color:var(--acc-ink)}

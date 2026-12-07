@@ -1,8 +1,12 @@
 # Guida di ComputoTecnico
 
-ComputoTecnico è un programma gratuito per fare **computi metrici estimativi**, prendendo le misure
+ComputoTecnico è un programma per fare **computi metrici estimativi**, prendendo le misure
 direttamente dai **disegni DWG e DXF**, con i **prezzari** che scegli tu e, se vuoi, con l'aiuto
 della **tua AI** (Claude o un'altra app compatibile).
+
+Senza account è **gratuito**, con fino a **5 computi salvati** su questo computer. Con l'abbonamento
+(4,99 € al mese) i computi sono illimitati e sincronizzati con l'account, e hai i **prezzari regionali**
+già pronti, l'assistenza e le novità in anteprima.
 
 Tutto resta sul tuo computer: computi, disegni e prezzari non vengono inviati a nessuno. L'unica
 eccezione è se scegli di collegare il tuo account di ComputoTecnico online (vedi «Il tuo account
@@ -84,7 +88,7 @@ lavoro non salvato.
 ### Il tuo account online (facoltativo)
 
 Se usi anche **ComputoTecnico online** (app.studiotecnico.ai, con la prova o l'abbonamento), puoi
-collegare il programma al tuo account. Senza account il programma resta gratuito e completo.
+collegare il programma al tuo account. Senza account il programma resta gratuito, con fino a 5 computi salvati.
 
 1. Premi **Accedi** in alto a destra (oppure **Accedi all'account** in I miei computi).
 2. Si apre il browser: accedi (se non l'hai già fatto) e premi **Collega il programma**. Poi torna
@@ -120,6 +124,10 @@ restano nell'account.
    disegna a mano. Le misure diventano righe della voce attiva, collegate al disegno.
 4. Se il disegno cambia, riaprilo: le righe collegate si ricalcolano e quelle i cui elementi non
    esistono più vengono segnalate.
+
+Appena apri un DWG, il riquadro **Scala del disegno** chiede in che unità è disegnato: propone quella
+dedotta da quote e superfici (o dichiarata nel file) e mostra l'ingombro in metri, per controllo.
+Conferma, oppure usa **Calibra con una distanza nota**. Puoi cambiarla dopo in **Unità disegno**, in basso.
 
 Se il disegno non è in scala, usa **Calibra scala** su una quota nota.
 

@@ -137,6 +137,7 @@ const ONLINE = typeof __ONLINE__ !== "undefined" && __ONLINE__;
 const CON_HOME = DESKTOP || ONLINE;
 
 const { fmt, CAMPI } = K;
+const LIMITE_FREE = 5; // computi salvati nel piano gratuito del desktop
 const ls = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
@@ -921,6 +922,7 @@ function App() {
   const [fileNome, setFileNome] = useState(null);
   const modelliUsati = (x) => Object.fromEntries((x.disegni ?? []).filter((d) => modelli[d.id]).map((d) => [d.id, modelli[d.id]]));
   const salvaLocale = async (conNome, auto) => {
+    if (DESKTOP && (conNome || !handleRef.current) && !(await puoSalvareNuovo())) { setLimiteFree(true); return false; }
     setSalvo(true);
     try {
       const nome = fileNome || ((c.nome_file || c.intestazione?.oggetto || "computo").replace(/[\\/:*?"<>|]+/g, " ").trim() + ".computo.json");
@@ -1099,6 +1101,22 @@ function App() {
   const [account, setAccount] = useState({ stato: DESKTOP ? "carico" : "no" });
   // con l'account collegato e la prova o l'abbonamento attivi, «Salva» di un computo nuovo lo mette nell'account
   const nelConto = () => DESKTOP && account.stato === "ok" && !!account.attivo;
+  // piano gratuito del desktop (senza abbonamento attivo): al massimo LIMITE_FREE computi salvati su questo computer.
+  // L'abbonamento si legge dall'account collegato; senza rete vale l'ultimo stato noto, per 30 giorni.
+  useEffect(() => { if (account.stato === "ok") ls.set("ct-abbonato", account.attivo ? String(Date.now()) : ""); }, [account.stato, account.attivo]);
+  const abbonato = () => {
+    if (account.stato === "ok") return !!account.attivo;
+    if (account.stato === "no") return false;
+    const t = +(ls.get("ct-abbonato") || 0);
+    return t > 0 && Date.now() - t < 30 * 864e5;
+  };
+  const [limiteFree, setLimiteFree] = useState(false);
+  // un computo nuovo su file si può salvare se ci sono meno di LIMITE_FREE computi nell'elenco (file ancora presenti)
+  const puoSalvareNuovo = async () => {
+    if (!DESKTOP || abbonato()) return true;
+    const l = await window.ctDesktop.computi.elenco().catch(() => []);
+    return l.filter((x) => x.esiste).length < LIMITE_FREE;
+  };
   // le date dell'account arrivano in UTC senza fuso: senza «Z» verrebbero lette come ora locale
   const utc = (d) => (d && !/(Z|[+-]\d\d:?\d\d)$/i.test(d) ? d + "Z" : d);
   const chiediConto = async (metodo, percorso, corpo) => {
@@ -1356,7 +1374,7 @@ function App() {
     originaliRef.current[id] = { nome: file.name, dati: copia };
     const vecchio = (c.disegni ?? []).find((d) => d.id === id);
     const voce = { ...(vecchio ?? {}), id, nome: file.name, caricato: new Date().toISOString(), unita: m.unita };
-    if (!vecchio?.f) voce.f = fattoreIniziale(m);
+    if (!vecchio?.f) { voce.f = fattoreIniziale(m); voce.scalaDaConfermare = true; } // il pannello Disegno chiede subito l'unità
     applica((x) => {
       const ds = x.disegni ?? [];
       const y = { ...x, disegni: ds.some((d) => d.id === id) ? ds.map((d) => (d.id === id ? voce : d)) : [...ds, voce] };
@@ -1805,12 +1823,27 @@ function App() {
         </div>
       )}
 
+      {limiteFree && (
+        <div className="modale-sfondo" onClick={() => setLimiteFree(false)}>
+          <div className="modale limite-free" role="dialog" aria-label="Limite del piano gratuito" onClick={(e) => e.stopPropagation()}>
+            <h2>Hai già {LIMITE_FREE} computi salvati</h2>
+            <p>Il piano gratuito permette fino a {LIMITE_FREE} computi salvati su questo computer. Puoi continuare a lavorare su quelli che hai, oppure eliminare da «I miei computi» quelli che non ti servono più.</p>
+            <p>Con l'abbonamento (4,99 € al mese) i computi sono illimitati e sincronizzati con l'account, e hai i prezzari regionali già pronti, l'assistenza e le novità in anteprima.</p>
+            <div className="modale-azioni">
+              <a className="btn pieno" href="https://app.studiotecnico.ai/account" target="_blank" rel="noreferrer">Scopri l'abbonamento</a>
+              {DESKTOP && window.ctDesktop?.account && account.stato === "no" && <button className="btn" onClick={() => { setLimiteFree(false); accediAccount(); }}>Ho già un account: accedi</button>}
+              <button className="btn" onClick={() => setLimiteFree(false)}>Chiudi</button>
+            </div>
+          </div>
+        </div>
+      )}
       {home ? (
         <ElencoComputi
           voci={vociHome}
           caricamento={DESKTOP ? recenti === null : stato === "attesa"}
           desktop={DESKTOP}
           azioni={azioniHome}
+          piano={DESKTOP && !abbonato() && recenti ? { usati: recenti.filter((x) => x.esiste).length, max: LIMITE_FREE } : null}
           account={DESKTOP && window.ctDesktop?.account ? { ...account, voci: vociConto, accedi: accediAccount, esci: esciAccount, aggiorna: aggiornaAccount, azioni: azioniConto } : null}
           nuovo={() => { nuovoComputo(); setHome(false); }}
           importa={DESKTOP
