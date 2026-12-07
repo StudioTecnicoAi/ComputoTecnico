@@ -4,7 +4,7 @@ import { Visore } from "./visore.js";
 import { fmt, CAMPI } from "./calc.js";
 
 export { UNITA, SCELTE_UNITA, lunghezzaPunti, areaPunti, fattoreIniziale, grezzoDa, applicaRegola } from "./misureDisegno.js";
-import { UNITA, SCELTE_UNITA, lunghezzaPunti, areaPunti, fattoreIniziale, grezzoDa, applicaRegola, entiNelRiquadro, controllaScala, togliVertice, minimoPunti, arrotondaPunti, contorno } from "./misureDisegno.js";
+import { UNITA, SCELTE_UNITA, stimaScala, lunghezzaPunti, areaPunti, fattoreIniziale, grezzoDa, applicaRegola, entiNelRiquadro, controllaScala, togliVertice, minimoPunti, arrotondaPunti, contorno } from "./misureDisegno.js";
 const R4 = (v) => Math.round(v * 1e4) / 1e4;
 const R3 = (v) => Math.round(v * 1000) / 1000;
 const UM = { len: "m", area: "m²", n: "cad" };
@@ -292,9 +292,10 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
     setSel(applicaRegola(m, r)); setRegola(r);
   };
 
+  // scegliere l'unità (qui, nel piede o con la calibrazione) vale anche come conferma della scala chiesta all'apertura
   const cambiaFattore = (nf) => {
     if (!dSel || !(nf > 0)) return;
-    setDisegni((ds) => ds.map((d) => (d.id === dSel.id ? { ...d, f: nf } : d)), dSel.id, nf);
+    setDisegni((ds) => ds.map((d) => (d.id === dSel.id ? { ...d, f: nf, scalaDaConfermare: undefined } : d)), dSel.id, nf);
   };
   const confermaCal = () => {
     if (!cal || cal.pt.length < 2) return;
@@ -447,6 +448,7 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
             <button className="btn pieno" onClick={() => fileRef.current.click()} disabled={!c || !!lavoro}>Apri DWG / DXF</button>
           </div>
         )}
+        {dSel?.scalaDaConfermare && m && strumento !== "cal" && <ChiediScala key={dSel.id} d={dSel} m={m} f={f} conferma={cambiaFattore} calibra={() => { setStrumento("cal"); setCal(null); }} />}
         {dSel && !m && (
           <div className="dwg-vuoto">
             {errore === dSel.id ? (
@@ -644,6 +646,38 @@ function SceltaLayer({ valore, onCambia, scelta }) {
       )}
       <option value={"\u0000nuovo"}>Nuovo layer…</option>
     </select>
+  );
+}
+
+// Appena aperto un DWG si chiede subito in che unità è disegnato (modificabile poi in «Unità disegno»):
+// si propone quella dedotta dal disegno o dichiarata nel file e si mostra l'ingombro risultante, per controllo.
+function ChiediScala({ d, m, f, conferma, calibra }) {
+  const iniz = SCELTE_UNITA.find(([, v]) => Math.abs(v - f) / v < 1e-9)?.[0] ?? "m";
+  const [u, setU] = useState(iniz);
+  const fu = SCELTE_UNITA.find(([n]) => n === u)[1];
+  const s = stimaScala(m);
+  const dich = UNITA[m.unita];
+  const motivo = s ? `Dalle ${s.fonte} scritte nel disegno sembra in ${s.unita}` + (dich?.[1] && dich[1] !== s.f ? ` (il file dichiara ${dich[0]})` : "") + "."
+    : dich?.[1] ? `Il file dichiara ${dich[0]}: controlla, capita spesso che sia sbagliato.`
+    : "Il file non dichiara le unità: le ho dedotte dalle dimensioni.";
+  const w = (m.ext[2] - m.ext[0]) * fu, h = (m.ext[3] - m.ext[1]) * fu;
+  return (
+    <div className="chiedi-scala" role="dialog" aria-label="Scala del disegno" onKeyDown={(e) => e.stopPropagation()}>
+      <b>Scala del disegno</b>
+      <p>In che unità è disegnato <i>{d.nome}</i>? {motivo}</p>
+      <div className="riga">
+        <span>1 unità di disegno =</span>
+        <select className="campo stretto" autoFocus value={u} onChange={(e) => setU(e.target.value)} aria-label="Unità del disegno">
+          {SCELTE_UNITA.map(([n]) => <option key={n} value={n}>{n}</option>)}
+        </select>
+        <span className="aiuto">ingombro del disegno ≈ {fmt(w, w < 10 ? 2 : 1)} × {fmt(h, h < 10 ? 2 : 1)} m</span>
+      </div>
+      <div className="riga">
+        <button className="btn pieno" onClick={() => conferma(fu)}>Conferma</button>
+        <button className="btn" onClick={calibra} title="Clic su due punti di cui conosci la distanza reale">Calibra con una distanza nota</button>
+      </div>
+      <span className="aiuto">Puoi cambiarla dopo in basso, in «Unità disegno».</span>
+    </div>
   );
 }
 

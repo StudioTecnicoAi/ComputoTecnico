@@ -1356,7 +1356,7 @@ function App() {
     originaliRef.current[id] = { nome: file.name, dati: copia };
     const vecchio = (c.disegni ?? []).find((d) => d.id === id);
     const voce = { ...(vecchio ?? {}), id, nome: file.name, caricato: new Date().toISOString(), unita: m.unita };
-    if (!vecchio?.f) voce.f = fattoreIniziale(m);
+    if (!vecchio?.f) { voce.f = fattoreIniziale(m); voce.scalaDaConfermare = true; } // il pannello Disegno chiede subito l'unità
     applica((x) => {
       const ds = x.disegni ?? [];
       const y = { ...x, disegni: ds.some((d) => d.id === id) ? ds.map((d) => (d.id === id ? voce : d)) : [...ds, voce] };

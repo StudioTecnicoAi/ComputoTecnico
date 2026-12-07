@@ -100,7 +100,8 @@ function analizza(m, f, n) {
 }
 
 // la scala in uso non torna con le quote/superfici scritte nel disegno: l'AI non deve misurare finché l'utente non la corregge
-function avvisoScala(m, f) {
+function avvisoScala(m, f, d) {
+  if (d?.scalaDaConfermare) return { scala_da_confermare: "L'utente non ha ancora confermato in che unità è disegnato il file (riquadro «Scala del disegno» nel pannello Disegno, ora impostato " + f + " m per unità). Prima di misurare chiedigli di confermarla, poi rileggi." };
   const s = controllaScala(m, f);
   if (!s) return {};
   return { scala_sospetta: { ...s, cosa_fare: "La scala del disegno sembra sbagliata (" + s.indizi + " dicono che è in " + s.unita_suggerita + ", ma è impostato " + f + " m per unità): tutte le misure in metri qui sono sbagliate di un fattore " + R3(s.metri_per_unita_suggeriti / f) + ". Non misurare e non inserire niente: chiedi all'utente di cliccare «usa " + s.unita_suggerita + "» in basso nel pannello Disegno (oppure scegliere «" + s.unita_suggerita + "» in Unità disegno), poi rileggi." } };
@@ -198,7 +199,7 @@ export function strumentiDisegno({ getC, setC, getModelli, avviso, online = fals
         return JSON.stringify({
           disegni: (c.disegni ?? []).map((x) => ({ id: x.id, nome: x.nome, caricato: !!getModelli()[x.id] })),
           disegno: d.id, nome: d.nome, metri_per_unita: f,
-          ...avvisoScala(m, f),
+          ...avvisoScala(m, f, d),
           layer: [...layer.values()].filter((L) => L.elementi).map((L) => ({ ...L, area_m2: R2(L.area_m2), lunghezza_m: R2(L.lunghezza_m) })).sort((a, b) => b.elementi - a.elementi),
           blocchi: [...blocchi.values()].map((b) => ({ nome: b.nome, numero: b.numero, layer: [...b.layer] })).sort((a, b) => b.numero - a.numero),
           testi: testi.slice(0, 200).map((t) => ({ testo: t.s, layer: m.layers[t.l]?.n })),
@@ -316,7 +317,7 @@ export function strumentiDisegno({ getC, setC, getModelli, avviso, online = fals
           const m = getModelli()[d.id];
           if (!m) { out.push({ disegno: d.id, nome: d.nome, note: note.map((n) => ({ numero: n.num, testo: n.testo, stato: n.stato })), avviso: "disegno non caricato: chiedi all'utente di aprirlo nel pannello Disegno per avere le misure" }); continue; }
           const f = d.f ?? fattoreIniziale(m);
-          out.push({ disegno: d.id, nome: d.nome, metri_per_unita: f, ...avvisoScala(m, f), note: note.map((n) => analizza(m, f, n)) });
+          out.push({ disegno: d.id, nome: d.nome, metri_per_unita: f, ...avvisoScala(m, f, d), note: note.map((n) => analizza(m, f, n)) });
           // un'immagine per nota (al massimo 6), nell'ordine delle note
           if (immagine) for (const n of note) {
             if (immagini.length >= 6) break;

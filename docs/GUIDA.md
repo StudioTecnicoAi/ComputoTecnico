@@ -121,6 +121,10 @@ restano nell'account.
 4. Se il disegno cambia, riaprilo: le righe collegate si ricalcolano e quelle i cui elementi non
    esistono più vengono segnalate.
 
+Appena apri un DWG, il riquadro **Scala del disegno** chiede in che unità è disegnato: propone quella
+dedotta da quote e superfici (o dichiarata nel file) e mostra l'ingombro in metri, per controllo.
+Conferma, oppure usa **Calibra con una distanza nota**. Puoi cambiarla dopo in **Unità disegno**, in basso.
+
 Se il disegno non è in scala, usa **Calibra scala** su una quota nota.
 
 **Disegnare a mano.** Il punto si aggancia a estremi, intersezioni, punti medi e linee del disegno, e ai
