@@ -58,7 +58,7 @@ function Righe({ voci, azioni, desktop, conto, lavoro, esegui, menu, setMenu }) 
  * azioni: { apri(v), json(v), excel(v), elimina(v), mostra?(v), copiaNelConto?(v) }
  * account (solo desktop): { stato: "no"|"carico"|"ok"|"errore", utente, attivo, voci, errore, inAccesso, accedi(), esci(), aggiorna(), azioni }
  */
-export function ElencoComputi({ voci, caricamento, desktop, azioni, nuovo, importa, avviso, account }) {
+export function ElencoComputi({ voci, caricamento, desktop, azioni, nuovo, importa, avviso, account, piano }) {
   const [q, setQ] = useState("");
   const [versione, setVersione] = useState(null);
   const [verifico, setVerifico] = useState(false);
@@ -96,6 +96,12 @@ export function ElencoComputi({ voci, caricamento, desktop, azioni, nuovo, impor
         </div>
       </div>
       {avviso}
+      {piano && (
+        <p className={"home-piano" + (piano.usati >= piano.max ? " pieno" : "")}>
+          Piano gratuito: {Math.min(piano.usati, piano.max)} di {piano.max} computi salvati.{" "}
+          <a href="https://app.studiotecnico.ai/account" target="_blank" rel="noreferrer">Con l'abbonamento sono illimitati</a>, con i prezzari regionali già pronti.
+        </p>
+      )}
       {voci.length + vociConto.length > 4 && (
         <input className="campo home-cerca" type="search" placeholder="Cerca per oggetto, committente, codice pratica o file" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Cerca nei computi" />
       )}
