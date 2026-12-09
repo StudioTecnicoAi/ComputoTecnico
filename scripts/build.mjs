@@ -5,13 +5,14 @@ import { mkdirSync, copyFileSync, readFileSync, writeFileSync, readdirSync } fro
 // OUT=cartella di uscita; ONLINE=1 costruisce la versione online (app.studiotecnico.ai) con l'id dell'app Base44
 const OUT = process.env.OUT || "dist";
 const ONLINE = process.env.ONLINE === "1";
+const VERSIONE = JSON.parse(readFileSync("package.json", "utf8")).version;
 const APP_ID = process.env.CT_APP_ID || "6b0c9e6bdb69535bde6323a9";
 
 for (const d of [OUT + "/dwg", OUT + "/lib", OUT + "/font"]) mkdirSync(d, { recursive: true });
 
 await build({
   entryPoints: ["app/src/app.jsx"], bundle: true, format: "iife", minify: true, jsx: "automatic",
-  define: { "process.env.NODE_ENV": '"production"', __ONLINE__: String(ONLINE), __CT_APP_ID__: JSON.stringify(APP_ID) }, outfile: OUT + "/app.js", logLevel: "warning",
+  define: { "process.env.NODE_ENV": '"production"', __ONLINE__: String(ONLINE), __VERSIONE__: JSON.stringify(VERSIONE), __CT_APP_ID__: JSON.stringify(APP_ID) }, outfile: OUT + "/app.js", logLevel: "warning",
 });
 await build({
   entryPoints: ["app/src/dwgworker.js"], bundle: true, format: "esm", platform: "browser", minify: true,
