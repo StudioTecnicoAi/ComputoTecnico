@@ -44,6 +44,7 @@ jobs:
           name: ComputoTecnico-${{ runner.os }}
           path: ${{ matrix.file }}
           if-no-files-found: error
+          retention-days: 1
 
   rilascio:
     needs: costruisci
