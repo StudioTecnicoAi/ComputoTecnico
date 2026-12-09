@@ -14,6 +14,7 @@ import { CollegaAI } from "./collegaAI.jsx";
 import { aPezzi } from "./importa.js";
 import { installaOnline, statoAbbonamento, elencoRegionali, datiRegionale, sonoAdmin, pubblicaRegionale, ritiraRegionale } from "./online.js";
 import { PannelloPrezzario, PREZZARI } from "./prezzario.jsx";
+import TastoSuggerimenti from "./suggerimenti/TastoSuggerimenti.jsx";
 
 // da dove arrivano i dati dei prezzari: file pubblicati accanto alla pagina, archivio personale (prezzari privati) o file locale
 const archivioPriv = { db: null, uid: null };
@@ -135,6 +136,10 @@ const FILE = LOCALE || DESKTOP;
 const ONLINE = typeof __ONLINE__ !== "undefined" && __ONLINE__;
 // pagina iniziale «I miei computi»: programma desktop e versione online
 const CON_HOME = DESKTOP || ONLINE;
+// eslint-disable-next-line no-undef
+const VERSIONE = typeof __VERSIONE__ !== "undefined" ? __VERSIONE__ : "";
+// accesso dell'account nella versione online (stessa chiave di online.js): l'email del suggerimento diventa verificata
+const tokenOnline = () => { if (!ONLINE) return undefined; try { return localStorage.getItem("base44_access_token") || undefined; } catch { return undefined; } };
 
 const { fmt, CAMPI } = K;
 const LIMITE_FREE = 5; // computi salvati nel piano gratuito del desktop
@@ -1790,6 +1795,8 @@ function App() {
           </>
         )}
         <span className="spazio" />
+        <TastoSuggerimenti className="btn" app="ComputoTecnico" versione={VERSIONE} piattaforma={ONLINE ? "online" : "desktop"}
+          email={DESKTOP && account.stato === "ok" ? account.utente?.email : undefined} token={tokenOnline()} />
         {DESKTOP && window.ctDesktop?.account && account.stato === "ok" && (
           <span className="utente-barra">
             <a href="https://app.studiotecnico.ai/account" target="_blank" rel="noreferrer" title={"Impostazioni dell'account " + (account.utente?.email ?? "") + " (si apre nel browser)"}>{account.utente?.nome || account.utente?.email}</a>
