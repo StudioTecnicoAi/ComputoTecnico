@@ -9,3 +9,7 @@ release/
 dist-online/
 dist-cli/
 dist-server/
+
+# test Playwright (tests/e2e)
+playwright-report
+test-results
