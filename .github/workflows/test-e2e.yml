@@ -1,0 +1,39 @@
+# Test Playwright a ogni PR: versione web costruita in dist/ e servita in locale, solo dati fittizi.
+# Spazio Actions limitato: niente video, rapporto e tracce caricati solo se un test fallisce, e tenuti 1 giorno.
+name: Test e2e
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  playwright:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm run test:e2e
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapporto-playwright
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 1
