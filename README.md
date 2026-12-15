@@ -4,7 +4,8 @@ Editor di **computi metrici estimativi** che legge i **disegni DWG/DXF**: misuri
 conteggi sul disegno e li inserisci nelle voci del computo, collegati al disegno.
 
 **[Scarica ComputoTecnico](https://github.com/StudioTecnicoAi/ComputoTecnico/releases/latest)** per
-Windows, Mac e Linux · **[Guida](docs/GUIDA.md)**
+Windows, Mac e Linux · **[Guida](docs/GUIDA.md)** (la stessa del tasto «Guida» nel programma e di
+[studiotecnico.ai/guide/computotecnico](https://studiotecnico.ai/guide/computotecnico))
 
 ## Cosa fa
 
@@ -28,6 +29,8 @@ Windows, Mac e Linux · **[Guida](docs/GUIDA.md)**
 - `app/src/`: l'interfaccia (React) e la logica del computo.
 - `app/src/converti.js`, `visore.js`, `disegno.jsx`: lettura e visualizzazione dei disegni.
 - `app/src/esporta/`: PDF, Excel e anteprima di stampa.
+- `app/src/guida.js`: la guida d'uso (tasto «Guida», F1). `docs/GUIDA.md` si genera da lì con `npm run guida`;
+  il sito ne tiene una copia in `src/lib/guide/computotecnico.js`.
 - `app/src/importa.js`: importazione dei prezzari.
 - `desktop/`: app desktop (Electron); `mcp.cjs` è il server MCP che le AI avviano.
 - `scripts/build.mjs`: costruzione dell'interfaccia in `dist/`.

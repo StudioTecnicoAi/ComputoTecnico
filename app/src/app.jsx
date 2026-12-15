@@ -15,6 +15,8 @@ import { aPezzi } from "./importa.js";
 import { installaOnline, statoAbbonamento, elencoRegionali, datiRegionale, sonoAdmin, pubblicaRegionale, ritiraRegionale } from "./online.js";
 import { PannelloPrezzario, PREZZARI } from "./prezzario.jsx";
 import TastoSuggerimenti from "./suggerimenti/TastoSuggerimenti.jsx";
+import TastoGuida from "./guida/TastoGuida.jsx";
+import GUIDA_TUTTA from "./guida.js";
 
 // da dove arrivano i dati dei prezzari: file pubblicati accanto alla pagina, archivio personale (prezzari privati) o file locale
 const archivioPriv = { db: null, uid: null };
@@ -136,6 +138,8 @@ const FILE = LOCALE || DESKTOP;
 const ONLINE = typeof __ONLINE__ !== "undefined" && __ONLINE__;
 // pagina iniziale «I miei computi»: programma desktop e versione online
 const CON_HOME = DESKTOP || ONLINE;
+// guida d'uso (tasto «Guida», F1, menu Aiuto): nella versione online niente capitoli solo per il programma desktop
+const GUIDA = { ...GUIDA_TUTTA, capitoli: GUIDA_TUTTA.capitoli.filter((c) => !c.solo || c.solo === (ONLINE ? "online" : "desktop")) };
 // eslint-disable-next-line no-undef
 const VERSIONE = typeof __VERSIONE__ !== "undefined" ? __VERSIONE__ : "";
 // accesso dell'account nella versione online (stessa chiave di online.js): l'email del suggerimento diventa verificata
@@ -1795,6 +1799,7 @@ function App() {
           </>
         )}
         <span className="spazio" />
+        <TastoGuida className="btn" guida={GUIDA} />
         <TastoSuggerimenti className="btn" app="ComputoTecnico" versione={VERSIONE} piattaforma={ONLINE ? "online" : "desktop"}
           email={DESKTOP && account.stato === "ok" ? account.utente?.email : undefined} token={tokenOnline()} />
         {DESKTOP && window.ctDesktop?.account && account.stato === "ok" && (
