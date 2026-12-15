@@ -90,7 +90,7 @@ function menu() {
     { label: "Aiuto", submenu: [
       { label: "Verifica aggiornamenti…", click: () => controllaAggiornamenti(true) },
       { type: "separator" },
-      { label: "Guida di ComputoTecnico", click: () => shell.openExternal("https://github.com/StudioTecnicoAi/ComputoTecnico/blob/main/docs/GUIDA.md") },
+      { label: "Guida di ComputoTecnico", accelerator: "F1", click: (_, w) => (w ?? BrowserWindow.getFocusedWindow())?.webContents.executeJavaScript('window.dispatchEvent(new Event("st-apri-guida"))').catch(() => {}) },
       { label: "Segnala un problema", click: () => shell.openExternal("https://github.com/StudioTecnicoAi/ComputoTecnico/issues") },
       { label: "Apri la cartella dei dati", click: () => shell.openPath(DATI()) },
     ] },

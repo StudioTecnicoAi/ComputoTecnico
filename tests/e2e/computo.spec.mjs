@@ -65,3 +65,18 @@ test("apre la pianta DXF di esempio e chiede la scala", async ({ page, isMobile 
   await page.getByRole("button", { name: "Conferma" }).click();
   await expect(page.getByText(/94 entità/).first()).toBeVisible();
 });
+
+test("la guida si apre col tasto e con F1, cerca e si chiude con Esc", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Guida", exact: true }).click();
+  const guida = page.getByRole("dialog", { name: /Guida di ComputoTecnico/ });
+  await expect(guida).toBeVisible();
+  await expect(guida.locator("h3")).toHaveText("Cosa fa il programma");
+  await guida.getByRole("searchbox", { name: "Cerca nella guida" }).fill("nuovo sal");
+  await guida.getByRole("button", { name: /^SAL/ }).click();
+  await expect(guida.locator("h3")).toHaveText("SAL");
+  await page.keyboard.press("Escape");
+  await expect(guida).toHaveCount(0);
+  await page.keyboard.press("F1");
+  await expect(guida).toBeVisible();
+});

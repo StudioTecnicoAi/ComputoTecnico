@@ -6,6 +6,8 @@
   "license": "GPL-3.0-or-later",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "guida": "node scripts/guida-md.mjs",
     "desktop": "npm run build && electron .",
     "pacchetto": "npm run build && electron-builder --publish never",
     "pacchetto:win": "npm run build && electron-builder --win --publish never",
