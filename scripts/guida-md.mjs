@@ -3,6 +3,7 @@
 //   node scripts/guida-md.mjs          → riscrive docs/GUIDA.md
 //   node scripts/guida-md.mjs --prova  → esce con errore se docs/GUIDA.md non è aggiornata (lo usa npm test)
 import { readFileSync, writeFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 import GUIDA from "../app/src/guida.js";
 import { tipoBlocco } from "../app/src/guida/guida.js";
 
@@ -41,12 +42,16 @@ export function guidaMarkdown(g = GUIDA) {
   return righe.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd() + "\n";
 }
 
-const file = new URL("../docs/GUIDA.md", import.meta.url);
-const md = guidaMarkdown();
-if (process.argv.includes("--prova")) {
-  if (readFileSync(file, "utf8") !== md) { console.error("docs/GUIDA.md non è aggiornata: npm run guida"); process.exit(1); }
-  console.log("docs/GUIDA.md aggiornata");
-} else {
-  writeFileSync(file, md);
-  console.log("scritta docs/GUIDA.md");
+// solo quando si lancia lo script (il test lo importa per guidaMarkdown e non deve riscrivere il file)
+const lanciato = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (lanciato) {
+  const file = new URL("../docs/GUIDA.md", import.meta.url);
+  const md = guidaMarkdown();
+  if (process.argv.includes("--prova")) {
+    if (readFileSync(file, "utf8") !== md) { console.error("docs/GUIDA.md non è aggiornata: npm run guida"); process.exit(1); }
+    console.log("docs/GUIDA.md aggiornata");
+  } else {
+    writeFileSync(file, md);
+    console.log("scritta docs/GUIDA.md");
+  }
 }
