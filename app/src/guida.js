@@ -6,7 +6,7 @@
 
 export default {
   app: "ComputoTecnico",
-  versione: "0.1.11",
+  versione: "0.1.12",
   aggiornata: "2026-12-17",
   sito: "https://studiotecnico.ai/guide/computotecnico",
   introduzione:
