@@ -1,5 +1,5 @@
 // ComputoTecnico desktop: finestra dell'app, file sul disco, archivio prezzari e ponte MCP per le AI esterne.
-const { app, BrowserWindow, ipcMain, dialog, protocol, net, shell, Menu } = require("electron");
+const { app, BrowserWindow, ipcMain, dialog, protocol, net, shell, Menu, screen } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
 const fsp = require("node:fs/promises");
@@ -23,6 +23,17 @@ if (!app.requestSingleInstanceLock()) app.quit();
 protocol.registerSchemesAsPrivileged([{ scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true } }]);
 
 let finestra = null;
+let separata = null; // finestra separata di disegno e prezzario
+// dove aprire la finestra separata: sullo schermo che non ospita la finestra principale, altrimenti accanto
+function posizioneSeparata() {
+  const schermi = screen.getAllDisplays();
+  const qui = finestra ? screen.getDisplayMatching(finestra.getBounds()) : screen.getPrimaryDisplay();
+  const altro = schermi.find((d) => d.id !== qui.id);
+  const a = (altro ?? qui).workArea;
+  if (altro) return { x: a.x, y: a.y, width: a.width, height: a.height };
+  const width = Math.round(a.width * 0.7), height = Math.round(a.height * 0.85);
+  return { x: a.x + a.width - width, y: a.y + Math.round((a.height - height) / 2), width, height };
+}
 function creaFinestra() {
   finestra = new BrowserWindow({
     width: 1440, height: 900, minWidth: 760, minHeight: 520, title: NOME, backgroundColor: "#EEF1F4", show: false,
@@ -31,9 +42,25 @@ function creaFinestra() {
   finestra.once("ready-to-show", () => finestra.show());
   finestra.loadURL("app://computotecnico/index.html");
   // link esterni nel browser di sistema
-  finestra.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: "deny" }; });
+  // la finestra separata di disegno e prezzario (app/src/finestraStaccata.jsx) si apre, se c'è, su un altro schermo
+  finestra.webContents.setWindowOpenHandler(({ url, frameName }) => {
+    if (frameName === "ct-disegno" && (url === "about:blank" || url === "")) {
+      return { action: "allow", overrideBrowserWindowOptions: { ...posizioneSeparata(), minWidth: 640, minHeight: 480, title: NOME, backgroundColor: "#EEF1F4", autoHideMenuBar: true } };
+    }
+    if (/^https?:/.test(url)) shell.openExternal(url);
+    return { action: "deny" };
+  });
+  finestra.webContents.on("did-create-window", (w, { frameName }) => {
+    if (frameName !== "ct-disegno") return;
+    separata = w;
+    if (screen.getAllDisplays().length > 1) w.maximize();
+    w.setMenuBarVisibility(false);
+    w.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: "deny" }; });
+    w.webContents.on("will-navigate", (e, url) => { e.preventDefault(); if (/^https?:/.test(url)) shell.openExternal(url); });
+    w.on("closed", () => { if (separata === w) separata = null; });
+  });
   finestra.webContents.on("will-navigate", (e, url) => { if (!url.startsWith("app://")) { e.preventDefault(); if (/^https?:/.test(url)) shell.openExternal(url); } });
-  finestra.on("closed", () => { finestra = null; });
+  finestra.on("closed", () => { finestra = null; if (separata && !separata.isDestroyed()) separata.close(); });
   // chiusura: se il computo aperto ha modifiche non salvate chiede conferma
   let confermata = false;
   finestra.on("close", (e) => {

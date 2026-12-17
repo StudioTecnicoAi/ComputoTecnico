@@ -7,7 +7,7 @@
 export default {
   app: "ComputoTecnico",
   versione: "0.1.11",
-  aggiornata: "2026-12-15",
+  aggiornata: "2026-12-17",
   sito: "https://studiotecnico.ai/guide/computotecnico",
   introduzione:
     "Come si fa un computo metrico estimativo con ComputoTecnico: voci e righe di misura, misure prese dal DWG o DXF, prezzari, SAL, stampa in PDF ed Excel e collegamento alla tua AI.",
@@ -129,7 +129,7 @@ export default {
       blocchi: [
         {
           passi: [
-            "Pannello di destra › «Disegno» › «Apri DWG / DXF» (AutoCAD 2000 – 2018 e successivi).",
+            "Pannello di destra › «Disegno» › «Apri DWG / DXF» (AutoCAD 2000 – 2018 e successivi), oppure trascina il file sul pannello.",
             "Clic su una voce del computo per renderla **attiva**.",
             "Scegli lo strumento (**Lunghezza**, **Area**, **Conteggio**) e seleziona le entità sul disegno, oppure disegna a mano. Le misure diventano righe della voce attiva, collegate al disegno.",
             "Se il disegno cambia, riaprilo: le righe collegate si ricalcolano e quelle i cui elementi non esistono più vengono segnalate con «DWG ⚠».",
@@ -154,6 +154,17 @@ export default {
         "**Layer.** Con Linea o Polilinea attive, sotto il disegno scegli «Disegna sul layer»: uno dei layer del DWG (l'elemento prende il suo colore e si nasconde con lui) oppure uno nuovo («Nuovo layer…», arancione nel programma). Se non scegli nulla si usa COMPUTOTECNICO. Il layer di un elemento già disegnato si cambia selezionandolo.",
         "**Scaricare il disegno.** «Scarica DWG» (o DXF) salva il file originale con in più i tuoi elementi, ognuno sul suo layer. Se il disegno non è stato aperto in questa sessione, il programma ti chiede di scegliere di nuovo il file originale: nel computo è salvato solo il disegno convertito per la visualizzazione.",
         { nota: "Il file è riscritto dal programma: controllalo nel tuo CAD prima di consegnarlo, e se un DWG desse problemi usa il DXF." },
+      ],
+    },
+    {
+      id: "due-schermi",
+      titolo: "Due schermi: disegno in una finestra separata",
+      riassunto: "Il computo su uno schermo, il disegno e il prezzario sull'altro.",
+      blocchi: [
+        "Sopra il pannello di destra, accanto a «Disegno» e «Prezzario», c'è il tasto **«Finestra separata»**: disegno e prezzario si spostano in una finestra loro, che puoi portare sull'altro schermo. Nel programma per computer, se hai due schermi, la finestra si apre già sul secondo e a tutto schermo.",
+        "Le due finestre lavorano sullo stesso computo: fai clic su una voce nella finestra principale e misura nell'altra, le righe compaiono subito nella voce attiva. Ctrl+S, Ctrl+Z e F1 funzionano anche dalla finestra del disegno.",
+        "Per rimettere tutto insieme chiudi la finestra del disegno, oppure premi «Riporta nella finestra principale» (o, in alto nella finestra principale, «Riporta qui disegno e prezzario»).",
+        { nota: "Con la finestra separata non si possono trascinare le voci dal prezzario al computo: usa «Aggiungi in» (scegliendo il capitolo) o «Applica alla voce»." },
       ],
     },
     {

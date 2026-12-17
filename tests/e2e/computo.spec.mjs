@@ -80,3 +80,45 @@ test("la guida si apre col tasto e con F1, cerca e si chiude con Esc", async ({ 
   await page.keyboard.press("F1");
   await expect(guida).toBeVisible();
 });
+
+test("disegno e prezzario in una finestra separata, poi di nuovo insieme", async ({ page, isMobile }) => {
+  test.skip(isMobile, "la finestra separata è per chi ha due schermi");
+  await page.goto("/");
+  await page.getByRole("button", { name: "Nuovo computo" }).click();
+  await page.locator(".col-disegno input[type=file]").first().setInputFiles(DXF);
+  await page.locator(".chiedi-scala").getByRole("button", { name: "Conferma" }).click();
+  const [finestra] = await Promise.all([page.waitForEvent("popup"), page.getByRole("button", { name: /Finestra separata/ }).click()]);
+  // nella principale resta il computo; nella separata il disegno, con lo stesso computo
+  await expect(page.locator(".col-disegno")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Riporta qui disegno e prezzario" })).toBeVisible();
+  await expect(finestra.locator("canvas.dwg-canvas")).toBeVisible();
+  await expect(finestra.getByText("pianta-esempio.dxf").first()).toBeAttached();
+  await page.locator("h1 input").first().fill("Casa Rossi");
+  await expect(finestra).toHaveTitle(/^Casa Rossi · Disegno e prezzario/);
+  // i tasti degli strumenti funzionano anche nella finestra separata
+  const area = finestra.locator('button.str[title^="Area"]');
+  await area.click();
+  await expect(area).toHaveAttribute("aria-pressed", "true");
+  // chiudendola, disegno e prezzario tornano nella principale
+  await finestra.close();
+  await expect(page.getByRole("button", { name: /Finestra separata/ })).toBeVisible();
+  await expect(page.locator(".col-disegno canvas.dwg-canvas")).toBeVisible();
+});
+
+test("un DXF trascinato sul pannello Disegno si apre", async ({ page, isMobile }) => {
+  test.skip(isMobile, "su telefono non si trascinano file");
+  await page.goto("/");
+  await page.getByRole("button", { name: "Nuovo computo" }).click();
+  const dati = (await readFile(DXF)).toString("base64");
+  const trasferimento = await page.evaluateHandle((b64) => {
+    const u = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
+    const dt = new DataTransfer();
+    dt.items.add(new File([u], "pianta-esempio.dxf"));
+    return dt;
+  }, dati);
+  const area = page.locator(".dwg-area");
+  await area.dispatchEvent("dragover", { dataTransfer: trasferimento });
+  await expect(page.locator(".dwg-vuoto.area-trascina.attiva")).toBeVisible();
+  await area.dispatchEvent("drop", { dataTransfer: trasferimento });
+  await expect(page.locator(".chiedi-scala")).toBeVisible();
+});

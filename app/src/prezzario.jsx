@@ -30,7 +30,7 @@ function RigaVoce({ p, v, liv = 0, sel, scegli, iniziaDrag, conCap }) {
   return (
     <div className={"pz-riga pz-voce" + (sel === v.i ? " sel" : "")} style={{ paddingLeft: 8 + liv * 14 }} role="button" tabIndex={0}
       onClick={() => scegli(v.i)} onKeyDown={(e) => { if (e.key === "Enter") scegli(v.i); }}
-      onPointerDown={(e) => { if (e.pointerType === "mouse" && e.button === 0 && v.um !== "%") iniziaDrag(e, voceDaPrezzario(p, v), v.codice + " " + v.breve); }}>
+      onPointerDown={(e) => { if (iniziaDrag && e.pointerType === "mouse" && e.button === 0 && v.um !== "%") iniziaDrag(e, voceDaPrezzario(p, v), v.codice + " " + v.breve); }}>
       <span className="pz-cod">{corto(v.codice)}</span>
       <span className="pz-tit">{v.breve}{conCap && <small> · {v.capitolo}</small>}</span>
       <span className="pz-um">{v.um}</span>
@@ -138,7 +138,7 @@ function PannelloPrezzarioPieno({ prezzari, sorgente, voceAttiva, catScelta, lis
                 {voceAttiva && <button className="btn" title="Copia codice, descrizione, unità di misura e prezzo nella voce attiva (le misure restano)" onClick={() => applicaAttiva(voceDaPrezzario(p, v))}>Applica alla voce {voceAttiva._n}</button>}
               </div>
             )}
-            <p className="aiuto">Puoi anche trascinare la riga sul computo: su una voce la mette prima di quella, sull'intestazione di un capitolo la mette in fondo.</p>
+            {iniziaDrag && <p className="aiuto">Puoi anche trascinare la riga sul computo: su una voce la mette prima di quella, sull'intestazione di un capitolo la mette in fondo.</p>}
           </div>
         )}
       </div>
