@@ -56,6 +56,7 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
   const [cal, setCal] = useState(null); // {pt, valore}
   const [filtroL, setFiltroL] = useState("");
   const [errore, setErrore] = useState(null);
+  const [sopraFile, setSopraFile] = useState(false); // un file trascinato sta passando sopra il disegno
   const [bozza, setBozza] = useState(null); // nota in scrittura {x, y, riquadro?, h?, num?, testo}
   const [noteAperte, setNoteAperte] = useState(false);
   const [notaEvid, setNotaEvid] = useState(null);
@@ -248,8 +249,9 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
       if (e.key === "Enter" && attivo) { e.preventDefault(); fineRef.current(); }
       if (e.key === "Backspace" && attivo) { e.preventDefault(); setAttivo((a) => (a && a.pt.length > 1 ? { ...a, pt: a.pt.slice(0, -1) } : null)); }
     };
-    window.addEventListener("keydown", kd);
-    return () => window.removeEventListener("keydown", kd);
+    const win = cvRef.current?.ownerDocument?.defaultView || window; // anche nella finestra separata del disegno
+    win.addEventListener("keydown", kd);
+    return () => win.removeEventListener("keydown", kd);
   }, [attivo, elSel]);
 
   const scegliStrumento = (t) => {
@@ -439,12 +441,22 @@ export function PannelloDisegno({ c, voce, modelli, caricaModello, apriFile, lav
         <div className="voce-attiva vuota">Clicca una voce del computo per scegliere dove inserire le quantità misurate.</div>
       )}
 
-      <div className="dwg-area">
+      <div className={"dwg-area" + (sopraFile ? " file-sopra" : "")}
+        onDragOver={(e) => { if (!c || lavoro || ![...(e.dataTransfer?.types ?? [])].includes("Files")) return; e.preventDefault(); e.dataTransfer.dropEffect = "copy"; if (!sopraFile) setSopraFile(true); }}
+        onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setSopraFile(false); }}
+        onDrop={(e) => {
+          if (!e.dataTransfer?.files?.length) return;
+          e.preventDefault(); setSopraFile(false);
+          const fl = [...e.dataTransfer.files].find((x) => /\.(dwg|dxf)$/i.test(x.name));
+          if (!fl) { toast("Trascina qui un file DWG o DXF."); return; }
+          apriFile(fl).then((id) => id && setSelD(id));
+        }}>
         <canvas ref={cvRef} className="dwg-canvas" />
+        {sopraFile && dSel && <div className="dwg-rilascia">Rilascia per aprire il disegno</div>}
         {!dSel && (
-          <div className="dwg-vuoto">
+          <div className={"dwg-vuoto area-trascina" + (sopraFile ? " attiva" : "")}>
             <p><b>Nessun disegno associato a questo computo.</b></p>
-            <p>Apri un file DWG (fino ad AutoCAD 2018 e successivi) o DXF: il disegno viene letto qui nel browser e resta collegato al computo.</p>
+            <p>Apri un file DWG (fino ad AutoCAD 2018 e successivi) o DXF, oppure trascinalo qui: il disegno viene letto sul tuo computer e resta collegato al computo.</p>
             <button className="btn pieno" onClick={() => fileRef.current.click()} disabled={!c || !!lavoro}>Apri DWG / DXF</button>
           </div>
         )}

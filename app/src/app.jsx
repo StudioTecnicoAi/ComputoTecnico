@@ -14,6 +14,7 @@ import { CollegaAI } from "./collegaAI.jsx";
 import { aPezzi } from "./importa.js";
 import { installaOnline, statoAbbonamento, elencoRegionali, datiRegionale, sonoAdmin, pubblicaRegionale, ritiraRegionale } from "./online.js";
 import { PannelloPrezzario, PREZZARI } from "./prezzario.jsx";
+import { FinestraStaccata } from "./finestraStaccata.jsx";
 import TastoSuggerimenti from "./suggerimenti/TastoSuggerimenti.jsx";
 import TastoGuida from "./guida/TastoGuida.jsx";
 import GUIDA_TUTTA from "./guida.js";
@@ -1628,6 +1629,9 @@ function App() {
     });
   }, [prezzari]);
   const [pannello, setPannello] = useState("disegno");
+  // disegno e prezzario in una finestra separata (per il secondo schermo): la finestra principale mostra solo il computo
+  const [staccato, setStaccato] = useState(false);
+  const vistaEff = staccato ? "computo" : vista;
   const corpoRef = useRef(null);
   const [quotaDestra, setQuotaDestra] = useState(() => { const v = Number(ls.get("cdwg-quota")); return v >= 20 && v <= 80 ? v : 53.5; });
   const salvaQuota = (v) => { const q = Math.max(20, Math.min(80, v)); setQuotaDestra(q); ls.set("cdwg-quota", String(q)); };
@@ -1757,7 +1761,7 @@ function App() {
   }, [c, sporco, salvo, puoAuto, pendente]);
 
   return (
-    <div className={"app vista-" + vista + (FILE ? "" : " con-cmd")}>
+    <div className={"app vista-" + vistaEff + (FILE ? "" : " con-cmd")}>
       <header className="testata">
         <div className="marchio"><Marchio /><span>Computo<span className="piu">Tecnico</span></span></div>
         {home ? (
@@ -1811,11 +1815,12 @@ function App() {
         {DESKTOP && window.ctDesktop?.account && account.stato === "no" && (
           <span className="utente-barra"><button className="btn" onClick={accediAccount} disabled={account.inAccesso}>{account.inAccesso ? "Accesso nel browser…" : "Accedi"}</button></span>
         )}
-        {!home && <div className="tabs" role="tablist" aria-label="Vista">
+        {!home && !staccato && <div className="tabs" role="tablist" aria-label="Vista">
           {[["computo", "Computo"], ["entrambi", "Computo + disegno/prezzario"], ["disegno", "Disegno/prezzario"]].map(([k, n]) => (
             <button key={k} role="tab" aria-selected={vista === k} onClick={() => setVista(k)}>{n}</button>
           ))}
         </div>}
+        {!home && staccato && <button className="btn" onClick={() => setStaccato(false)} title="Chiude la finestra separata e rimette disegno e prezzario accanto al computo">Riporta qui disegno e prezzario</button>}
       </header>
 
       {agg && <BarraAggiornamento a={agg} chiudi={() => setAgg(null)} />}
@@ -1863,7 +1868,7 @@ function App() {
             : <label className="btn file-btn">Importa JSON / Excel<input type="file" accept=".json,.xlsm,.xlsx,application/json" onChange={(e) => { entra(apriComputo)(e.target.files?.[0]); e.target.value = ""; }} /></label>}
         />
       ) : (
-      <div className="corpo" ref={corpoRef} style={vista === "entrambi" ? { gridTemplateColumns: `minmax(0,${100 - quotaDestra}fr) 8px minmax(0,${quotaDestra}fr)` } : undefined}>
+      <div className="corpo" ref={corpoRef} style={vistaEff === "entrambi" ? { gridTemplateColumns: `minmax(0,${100 - quotaDestra}fr) 8px minmax(0,${quotaDestra}fr)` } : undefined}>
         <main className="col-computo">
           {!c ? (
             <div className="vuoto-main">
@@ -1958,7 +1963,7 @@ function App() {
             </div>
           )}
         </main>
-        {vista === "entrambi" && (
+        {vistaEff === "entrambi" && (
           <div className="divisore" role="separator" aria-orientation="vertical" aria-label="Allarga o restringi il pannello" aria-valuenow={Math.round(quotaDestra)} aria-valuemin={20} aria-valuemax={80} tabIndex={0}
             title="Trascina per allargare o restringere (doppio clic: metà e metà)"
             onPointerDown={iniziaDivisore} onDoubleClick={() => salvaQuota(50)}
@@ -1966,17 +1971,41 @@ function App() {
             <span />
           </div>
         )}
+        {(() => {
+          const pannelloDestro = (
         <aside className="col-disegno">
+          <div className="tabs-riga">
           <div className="tabs tabs-destra" role="tablist" aria-label="Pannello">
             <button role="tab" aria-selected={pannello === "disegno"} onClick={() => setPannello("disegno")}>Disegno</button>
             <button role="tab" aria-selected={pannello === "prezzario"} onClick={() => setPannello("prezzario")}>Prezzario</button>
           </div>
-          {pannello === "prezzario" && <PannelloPrezzario prezzari={prezzari} sorgente={sorgentePrezzari} voceAttiva={voceAttiva} catScelta={catScelta} liste={liste} aggiungi={aggiungiDaPrezzario} applicaAttiva={applicaAttiva} iniziaDrag={iniziaDrag} onGestisci={PZ.salva ? () => setGestPz(true) : null} account={invitoAccount} />}
+          {staccato ? (
+            <button className="btn stacca" onClick={() => setStaccato(false)} title="Chiude questa finestra e rimette disegno e prezzario accanto al computo">Riporta nella finestra principale</button>
+          ) : (
+            <button className="btn stacca" onClick={() => setStaccato(true)} title="Apre disegno e prezzario in una finestra separata: con due schermi tieni il computo su uno e il disegno sull'altro">
+              <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6"><rect x="2.5" y="5.5" width="10" height="10" rx="1" /><path d="M8 2.5h9.5V12M17.5 2.5l-7 7" /></svg>
+              Finestra separata
+            </button>
+          )}
+          </div>
+          {pannello === "prezzario" && <PannelloPrezzario prezzari={prezzari} sorgente={sorgentePrezzari} voceAttiva={voceAttiva} catScelta={catScelta} liste={liste} aggiungi={aggiungiDaPrezzario} applicaAttiva={applicaAttiva} iniziaDrag={staccato ? null : iniziaDrag} onGestisci={PZ.salva ? () => setGestPz(true) : null} account={invitoAccount} />}
           <div className="destra-corpo" hidden={pannello !== "disegno"}>
           <PannelloDisegno key={doc?.id ?? "x"} c={c} voce={voceAttiva} modelli={modelli} caricaModello={caricaModello} apriFile={apriDisegno} lavoro={lavoro}
             setDisegni={setDisegni} inserisci={inserisci} ricollega={ricollega && ricollega.vid === attiva ? { ...ricollega, desc: voceAttiva?.misure?.[ricollega.j]?.desc, dwg: voceAttiva?.misure?.[ricollega.j]?.dwg } : null} ricollegaRiga={ricollegaRiga} annullaRicollega={() => setRicollega(null)} evidReq={evidReq} toast={toast} aggiornaCollegate={aggiornaCollegate} puoAsset={FILE || puoAsset} scaricaDisegno={LOCALE ? null : scaricaDisegno} />
           </div>
         </aside>
+          );
+          if (!staccato) return pannelloDestro;
+          return (
+            <FinestraStaccata titolo={(c?.intestazione?.oggetto || "Computo") + " · Disegno e prezzario · ComputoTecnico"} onChiudi={() => setStaccato(false)}
+              onBloccata={() => toast("Il browser ha bloccato la finestra: consenti i popup per questo sito e riprova.")}>
+              <div className="app vista-disegno finestra-staccata">
+                <div className="corpo">{pannelloDestro}</div>
+                {(msg || lavoro) && <div className={"toast" + (lavoro ? " lavoro" : "")} role="status">{lavoro && <span className="spin" aria-hidden="true" />}{lavoro || msg}</div>}
+              </div>
+            </FinestraStaccata>
+          );
+        })()}
       </div>
       )}
       {ONLINE && <AvvisoAbbonamento />}

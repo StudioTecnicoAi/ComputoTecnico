@@ -14,13 +14,14 @@ La stessa guida è dentro il programma (tasto «Guida» o F1) e su studiotecnico
 6. [SAL](#sal)
 7. [Misure dal disegno](#disegno)
 8. [Disegnare sul DWG e scaricarlo](#disegnare-dwg)
-9. [Prezzari](#prezzari)
-10. [Stampare: PDF ed Excel](#stampa)
-11. [Il tuo account online](#account)
-12. [Collegare la tua AI](#ai)
-13. [L'AI sul disegno e le note](#ai-disegno)
-14. [Da riga di comando](#riga-di-comando)
-15. [Problemi frequenti](#problemi)
+9. [Due schermi: disegno in una finestra separata](#due-schermi)
+10. [Prezzari](#prezzari)
+11. [Stampare: PDF ed Excel](#stampa)
+12. [Il tuo account online](#account)
+13. [Collegare la tua AI](#ai)
+14. [L'AI sul disegno e le note](#ai-disegno)
+15. [Da riga di comando](#riga-di-comando)
+16. [Problemi frequenti](#problemi)
 
 ---
 
@@ -153,7 +154,7 @@ Il quadro mostra per ogni capitolo e per impresa l'importo, l'eseguito, il resid
 
 *Lunghezze, aree e conteggi presi dal DWG o DXF, collegati alle voci.*
 
-1. Pannello di destra › «Disegno» › «Apri DWG / DXF» (AutoCAD 2000 – 2018 e successivi).
+1. Pannello di destra › «Disegno» › «Apri DWG / DXF» (AutoCAD 2000 – 2018 e successivi), oppure trascina il file sul pannello.
 2. Clic su una voce del computo per renderla **attiva**.
 3. Scegli lo strumento (**Lunghezza**, **Area**, **Conteggio**) e seleziona le entità sul disegno, oppure disegna a mano. Le misure diventano righe della voce attiva, collegate al disegno.
 4. Se il disegno cambia, riaprilo: le righe collegate si ricalcolano e quelle i cui elementi non esistono più vengono segnalate con «DWG ⚠».
@@ -192,9 +193,25 @@ Con **Linea** ogni due clic nasce una linea, e si continua dall'ultimo punto; co
 
 ---
 
+<a id="due-schermi"></a>
+
+## 9. Due schermi: disegno in una finestra separata
+
+*Il computo su uno schermo, il disegno e il prezzario sull'altro.*
+
+Sopra il pannello di destra, accanto a «Disegno» e «Prezzario», c'è il tasto **«Finestra separata»**: disegno e prezzario si spostano in una finestra loro, che puoi portare sull'altro schermo. Nel programma per computer, se hai due schermi, la finestra si apre già sul secondo e a tutto schermo.
+
+Le due finestre lavorano sullo stesso computo: fai clic su una voce nella finestra principale e misura nell'altra, le righe compaiono subito nella voce attiva. Ctrl+S, Ctrl+Z e F1 funzionano anche dalla finestra del disegno.
+
+Per rimettere tutto insieme chiudi la finestra del disegno, oppure premi «Riporta nella finestra principale» (o, in alto nella finestra principale, «Riporta qui disegno e prezzario»).
+
+> Con la finestra separata non si possono trascinare le voci dal prezzario al computo: usa «Aggiungi in» (scegliendo il capitolo) o «Applica alla voce».
+
+---
+
 <a id="prezzari"></a>
 
-## 9. Prezzari
+## 10. Prezzari
 
 *Importi i tuoi, oppure usi i regionali dell'abbonamento.*
 
@@ -218,7 +235,7 @@ I prezzari importati restano nella cartella dati del programma (menu Aiuto › A
 
 <a id="stampa"></a>
 
-## 10. Stampare: PDF ed Excel
+## 11. Stampare: PDF ed Excel
 
 *Anteprima di stampa e aspetto personalizzabile.*
 
@@ -240,7 +257,7 @@ Nell'Excel quantità, importi e totali sono formule. Il file Excel si riapre in 
 
 <a id="account"></a>
 
-## 11. Il tuo account online
+## 12. Il tuo account online
 
 *Facoltativo: computi nell'account e prezzari regionali.*
 
@@ -261,7 +278,7 @@ Per scollegare il programma: «Esci», in alto a destra. I computi restano nell'
 
 <a id="ai"></a>
 
-## 12. Collegare la tua AI
+## 13. Collegare la tua AI
 
 *Claude Desktop o un'altra app MCP lavora sul computo aperto.*
 
@@ -305,7 +322,7 @@ In «Collega AI» trovi la configurazione da copiare («Copia la configurazione�
 
 <a id="ai-disegno"></a>
 
-## 13. L'AI sul disegno e le note
+## 14. L'AI sul disegno e le note
 
 *Misure dal DWG chieste a parole, e note sul disegno per guidare l'AI.*
 
@@ -334,7 +351,7 @@ Le note compaiono come segnaposto numerati (rossi da fare, verdi fatte) e nell'e
 
 <a id="riga-di-comando"></a>
 
-## 14. Da riga di comando
+## 15. Da riga di comando
 
 *Gli stessi strumenti dell'AI sui file .computo.json, per script e altri agenti.*
 
@@ -361,7 +378,7 @@ Per ora il comando si installa dal codice sorgente (serve Node.js 18 o successiv
 
 <a id="problemi"></a>
 
-## 15. Problemi frequenti
+## 16. Problemi frequenti
 
 ### L'AI dice che ComputoTecnico non è aperto
 

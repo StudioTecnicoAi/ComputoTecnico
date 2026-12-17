@@ -43,16 +43,18 @@ export class Visore {
     this.spazio = false;
     this.box = null;
     this._raf = 0;
+    // la finestra in cui sta il disegno: quella principale, o quella separata per il secondo schermo
+    this.win = canvas.ownerDocument?.defaultView || window;
     this._ver = 0; // cambia quando cambia ciò che sta nell'immagine di base (modello, layer visibili)
     this._base = null; // immagine di base già disegnata: {cv, chiave, s, tx, ty, ...}
     this._mossa = 0; // ultimo zoom/spostamento: intanto si ingrandisce l'immagine di base, poi si ridisegna nitido
     this._on();
     // i caratteri arrivano dopo: ridisegna i testi con quelli giusti
-    document.fonts?.ready?.then(() => { this._base = null; this.disegna(); });
+    this.win.document.fonts?.ready?.then(() => { this._base = null; this.disegna(); });
   }
   distruggi() {
     this._off?.();
-    cancelAnimationFrame(this._raf);
+    this.win.cancelAnimationFrame(this._raf);
     clearTimeout(this._tNitido);
   }
   setModello(m) {
@@ -446,13 +448,14 @@ export class Visore {
     this._base = { cv: b, chiave, ver: this._ver, s: this.s, tx: this.tx, ty: this.ty, W: this.W, H: this.H, dpr };
   }
   disegna() {
-    cancelAnimationFrame(this._raf);
-    this._raf = requestAnimationFrame(() => this._disegna());
+    this.win.cancelAnimationFrame(this._raf);
+    this._raf = this.win.requestAnimationFrame(() => this._disegna());
   }
   _disegna() {
     const cv = this.cv, ctx = this.ctx;
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = this.win.devicePixelRatio || 1;
     const r = cv.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) return; // tela nascosta o non ancora impaginata (es. finestra separata appena aperta)
     this.W = r.width; this.H = r.height;
     if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) {
       cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
@@ -831,7 +834,8 @@ export class Visore {
     const ku = (e) => { if (e.code === "Space") this.spazio = false; };
     const enter = () => (this._sopra = true);
     const ctxm = (e) => e.preventDefault();
-    const ro = new ResizeObserver(() => {
+    const W = this.win;
+    const ro = new W.ResizeObserver(() => {
       const r = cv.getBoundingClientRect();
       if ((!this.W || !this.H) && r.width && r.height && this.m) { this.W = r.width; this.H = r.height; this.estensione(); }
       else this.disegna();
@@ -846,12 +850,12 @@ export class Visore {
     cv.addEventListener("pointerleave", (e) => { this._sopra = false; leave(e); });
     cv.addEventListener("pointerenter", enter);
     cv.addEventListener("contextmenu", ctxm);
-    window.addEventListener("keydown", kd);
-    window.addEventListener("keyup", ku);
+    W.addEventListener("keydown", kd);
+    W.addEventListener("keyup", ku);
     this._off = () => {
       ro.disconnect();
-      window.removeEventListener("keydown", kd);
-      window.removeEventListener("keyup", ku);
+      W.removeEventListener("keydown", kd);
+      W.removeEventListener("keyup", ku);
     };
   }
 }
