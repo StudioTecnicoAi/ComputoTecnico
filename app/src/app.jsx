@@ -964,6 +964,8 @@ function App() {
     return () => clearTimeout(t);
   }, [c, modelli, fileNome, doc?.json]);
 
+  // disegni appena caricati nell'account: si segna il loro id nel computo aperto, senza toccare il resto
+  const segnaAsset = (x) => applica((y) => ({ ...y, disegni: (y.disegni ?? []).map((g) => { const a = !g.asset && x.disegni?.find((d) => d.id === g.id)?.asset; return a ? { ...g, asset: a } : g; }) }));
   const salvaConto = async (auto, sovrascrivi) => {
     const k = contoRef.current;
     setSalvo(true);
@@ -976,6 +978,7 @@ function App() {
           const r = await window.ctDesktop.account.caricaDisegno(modelli[d.id]);
           if (r.ok) x = { ...x, disegni: x.disegni.map((g) => (g.id === d.id ? { ...g, asset: r.dati } : g)) };
         }
+        if (x !== c) segnaAsset(x); // subito: se il salvataggio poi non riesce, al tentativo dopo non si ricaricano
         const r = await chiediConto("POST", "/api/desktop/computi", { computo: x, totale: K.totale(K.calcola(x)) });
         const nome = x.intestazione?.oggetto || "Computo";
         ricordaConto({ id: r.id, aggiornato: r.aggiornato, nome, impronta: impronta(JSON.stringify(x)) }); setConflitto(false);
@@ -995,6 +998,7 @@ function App() {
         const r = await window.ctDesktop.account.caricaDisegno(modelli[d.id]);
         if (r.ok) x = { ...x, disegni: x.disegni.map((g) => (g.id === d.id ? { ...g, asset: r.dati } : g)) };
       }
+      if (x !== c) segnaAsset(x); // subito: se il salvataggio poi non riesce, al tentativo dopo non si ricaricano
       const r = await chiediConto("PUT", "/api/desktop/computi/" + k.id, { computo: x, totale: K.totale(K.calcola(x)), aggiornato: k.aggiornato, impronta: k.impronta, sovrascrivi: !!sovrascrivi });
       ricordaConto({ ...k, aggiornato: r.aggiornato, impronta: impronta(JSON.stringify(x)) });
       setConflitto(false);
