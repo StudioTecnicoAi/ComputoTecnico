@@ -6,6 +6,7 @@
 //   …/archivio/prezzari_parti → PrezzarioParte (chiave = id-000…)
 import { createClient } from "@base44/sdk";
 import * as LOC from "./locale.js";
+import { avvolgi } from "./recordGrandi.js";
 
 // eslint-disable-next-line no-undef
 const APP_ID = typeof __CT_APP_ID__ !== "undefined" ? __CT_APP_ID__ : "";
@@ -40,7 +41,8 @@ function collezione(b44, percorso) {
   const voce = ENTITA.find(([re]) => re.test(percorso));
   if (!voce) throw new Error("archivio sconosciuto: " + percorso);
   const [, nome, perChiave] = voce;
-  const E = b44.entities[nome];
+  // testi lunghi compressi o a pezzi (Base44 rifiuta i campi oltre ~20.000 caratteri): vedi recordGrandi.js
+  const E = avvolgi(b44.entities[nome], b44.entities.Parte);
   const trova = async (id) => {
     if (!perChiave) return E.get(id).catch((e) => (e?.status === 404 ? null : Promise.reject(e)));
     return righe(await E.filter({ chiave: id }, "-updated_date", 1))[0] ?? null;
