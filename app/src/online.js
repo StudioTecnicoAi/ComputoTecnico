@@ -37,6 +37,11 @@ const righe = (r) => (Array.isArray(r) ? r : r?.items ?? []);
 const SISTEMA = new Set(["id", "created_date", "updated_date", "created_by", "created_by_id", "is_sample"]);
 const pulito = (rec) => Object.fromEntries(Object.entries(rec ?? {}).filter(([k]) => !SISTEMA.has(k)));
 
+// chi guarda una collezione (onSnapshot) si aggiorna anche dopo le scritture fatte da questa pagina,
+// senza aspettare l'avviso in tempo reale del server
+const osservatori = new Map();
+const avvisa = (nome) => { for (const f of osservatori.get(nome) ?? []) f(); };
+
 function collezione(b44, percorso) {
   const voce = ENTITA.find(([re]) => re.test(percorso));
   if (!voce) throw new Error("archivio sconosciuto: " + percorso);
@@ -62,19 +67,23 @@ function collezione(b44, percorso) {
       };
       aggiorna();
       let off = null;
-      try { off = E.subscribe(() => { clearTimeout(t); t = setTimeout(aggiorna, 300); }); } catch {}
-      return () => { vivo = false; clearTimeout(t); try { off?.(); } catch {} };
+      const presto = () => { clearTimeout(t); t = setTimeout(aggiorna, 300); };
+      try { off = E.subscribe(presto); } catch {}
+      if (!osservatori.has(nome)) osservatori.set(nome, new Set());
+      osservatori.get(nome).add(presto);
+      return () => { vivo = false; clearTimeout(t); osservatori.get(nome)?.delete(presto); try { off?.(); } catch {} };
     },
-    add: async (dati) => ({ id: (await E.create(dati)).id }),
+    add: async (dati) => { const r = await E.create(dati); avvisa(nome); return { id: r.id }; },
     doc: (id) => ({
       get: async () => { const r = await trova(id); return { exists: !!r, data: () => (r ? pulito(r) : undefined) }; },
       set: async (dati) => {
         const r = await trova(id);
         const d = perChiave ? { ...dati, chiave: id } : dati;
         if (r) await E.update(r.id, d); else await E.create(d);
+        avvisa(nome);
       },
-      update: async (dati) => { const r = await trova(id); if (!r) throw Object.assign(new Error("non trovato"), { code: "not_found" }); await E.update(r.id, dati); },
-      delete: async () => { const r = await trova(id); if (r) await E.delete(r.id); },
+      update: async (dati) => { const r = await trova(id); if (!r) throw Object.assign(new Error("non trovato"), { code: "not_found" }); await E.update(r.id, dati); avvisa(nome); },
+      delete: async () => { const r = await trova(id); if (r) await E.delete(r.id); avvisa(nome); },
     }),
   };
 }

@@ -8,7 +8,7 @@ const ONLINE = process.env.ONLINE === "1";
 const VERSIONE = JSON.parse(readFileSync("package.json", "utf8")).version;
 const APP_ID = process.env.CT_APP_ID || "6b0c9e6bdb69535bde6323a9";
 
-for (const d of [OUT + "/dwg", OUT + "/lib", OUT + "/font"]) mkdirSync(d, { recursive: true });
+for (const d of [OUT + "/dwg", OUT + "/lib", OUT + "/font", OUT + "/esempio"]) mkdirSync(d, { recursive: true });
 
 await build({
   entryPoints: ["app/src/app.jsx"], bundle: true, format: "iife", minify: true, jsx: "automatic",
@@ -30,6 +30,8 @@ await build({
   supported: { "top-level-await": true }, external: ["fs", "path", "crypto"],
 });
 copyFileSync("node_modules/sql.js/dist/sql-wasm.wasm", OUT + "/lib/sql-wasm.wasm");
+// pianta dell'introduzione guidata online (dati inventati, la stessa dei test)
+copyFileSync("docs/esempio/pianta-esempio.dxf", OUT + "/esempio/pianta-esempio.dxf");
 // il carattere ESC grezzo (in una stringa) diventa la sequenza \x1b: stesso significato, file di solo testo
 writeFileSync(OUT + "/lib/pdf.worker.min.mjs", readFileSync("node_modules/pdfjs-dist/build/pdf.worker.min.mjs", "utf8").replaceAll("\x1b", "\\x1b"));
 for (const f of readdirSync("app/font")) if (/\.(ttf|txt)$/.test(f)) copyFileSync("app/font/" + f, OUT + "/font/" + f);
