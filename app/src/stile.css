@@ -768,3 +768,21 @@ button.link{color:var(--verde);text-decoration:underline;text-underline-offset:3
 .home-piano{margin:0 0 12px;padding:8px 12px;border-radius:6px;background:var(--acc-tenue);color:var(--fg);font-size:13px}
 .home-piano.pieno{border:1px solid var(--acc)}
 .home-piano a{color:var(--acc-ink)}
+
+/* introduzione guidata del primo accesso online (come TecnicoCSE): riquadro in basso a destra, parte spiegata evidenziata */
+.intro{position:fixed;right:24px;bottom:24px;z-index:60;width:min(420px,calc(100vw - 32px));max-height:calc(100vh - 96px);overflow:auto;background:var(--panel);color:var(--fg);border:1px solid var(--line-2);border-radius:10px;box-shadow:0 12px 40px rgba(20,33,61,.28);padding:18px 20px;font-size:14px;line-height:1.5}
+.intro h2{font-family:var(--f-tit);color:var(--ink);margin:.2em 0 .4em;font-size:1.35rem;font-weight:700}
+.intro p{margin:.4em 0}
+.intro-passo{font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;margin:0}
+.intro-punti{display:flex;gap:6px;margin:10px 0}
+.intro-punti i{width:8px;height:8px;border-radius:50%;background:var(--line-2)}
+.intro-punti i.attivo{background:var(--acc)}
+.intro .riga-bottoni{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.intro .riga-bottoni .btn{min-height:44px}
+.intro .riga-bottoni .link{min-height:44px;padding:0 6px}
+.intro-evidenzia{outline:3px solid var(--acc)!important;outline-offset:-3px;border-radius:6px;transition:outline-color .3s}
+.home-tag{display:inline-block;margin-left:8px;padding:1px 7px;border-radius:9px;background:var(--acc-tenue);color:var(--acc-ink);font-size:11px;font-weight:600;vertical-align:1px}
+@media (max-width:640px){.intro{right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));left:12px;width:auto;padding:14px 16px;max-height:62vh}.intro h2{font-size:1.15rem}.intro p{font-size:.93rem;line-height:1.45}.intro-punti{margin:6px 0}}
+@media (prefers-reduced-motion:reduce){.intro-evidenzia{transition:none}}
+/* in «I miei computi» la testata segue la colonna centrale della pagina (come PraticheSUAP); nel computo resta a tutta larghezza */
+.testata.in-home{padding-left:max(16px,env(safe-area-inset-left,0px),calc((100% - 960px) / 2));padding-right:max(16px,env(safe-area-inset-right,0px),calc((100% - 960px) / 2))}

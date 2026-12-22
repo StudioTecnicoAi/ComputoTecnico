@@ -15,6 +15,7 @@ import { aPezzi } from "./importa.js";
 import { installaOnline, statoAbbonamento, elencoRegionali, datiRegionale, sonoAdmin, pubblicaRegionale, ritiraRegionale } from "./online.js";
 import { PannelloPrezzario, PREZZARI } from "./prezzario.jsx";
 import { FinestraStaccata } from "./finestraStaccata.jsx";
+import { Introduzione, computoDiEsempio, eEsempio, NOME_ESEMPIO, PIANTA_ESEMPIO } from "./introduzione.jsx";
 import TastoSuggerimenti from "./suggerimenti/TastoSuggerimenti.jsx";
 import TastoGuida from "./guida/TastoGuida.jsx";
 import GUIDA_TUTTA from "./guida.js";
@@ -1223,7 +1224,7 @@ function App() {
   const entra = (fn) => async (...a) => { await fn(...a); setHome(false); };
   const vociHome = useMemo(() => (DESKTOP
     ? (recenti ?? []).map((x) => ({ chiave: x.percorso, percorso: x.percorso, titolo: x.oggetto || x.nome, committente: x.committente, codice: x.codice_pratica, totale: x.totale, quando: x.modificato || x.aperto, nota: x.percorso, mancante: !x.esiste }))
-    : lista.map((d) => ({ chiave: d.id, id: d.id, titolo: d.nome, committente: committenteDi(d.json), codice: d.codice_pratica, totale: d.totale, quando: d.aggiornato, json: d.json }))), [recenti, lista]);
+    : lista.map((d) => ({ chiave: d.id, id: d.id, esempio: eEsempio(d.json), titolo: d.nome, committente: committenteDi(d.json), codice: d.codice_pratica, totale: d.totale, quando: d.aggiornato, json: d.json }))), [recenti, lista]);
   function committenteDi(json) { try { return JSON.parse(json)?.intestazione?.committente || ""; } catch { return ""; } }
   const testoDi = async (v) => (DESKTOP ? new TextDecoder().decode((await window.ctDesktop.computi.leggi(v.percorso)).dati) : v.json);
   const nomeDi = (v, x) => (x?.nome_file || v.titolo || "computo").replace(/[\\/:*?"<>|]+/g, " ").trim();
@@ -1764,9 +1765,66 @@ function App() {
     return () => clearTimeout(t);
   }, [c, sporco, salvo, puoAuto, pendente]);
 
+  // ---- online: introduzione guidata con un computo di esempio (primo accesso con l'archivio vuoto, o «Rivedi l'introduzione»)
+  const [intro, setIntro] = useState(null);
+  const vistaPrima = useRef(null);
+  const piantaAperta = useRef(false);
+  const chiaveIntro = () => "ct-intro-" + (archivioPriv.uid || "");
+  const idEsempio = () => lista.find((d) => eEsempio(d.json))?.id;
+  async function avviaIntroduzione() {
+    ls.set(chiaveIntro(), "fatta"); // una volta sola: chi la salta o toglie l'esempio non la rivede da sé
+    if (!idEsempio()) {
+      const x = computoDiEsempio();
+      try {
+        await dbRef.current.col.add({ nome: NOME_ESEMPIO, json: JSON.stringify(x), totale: K.totale(K.calcola(K.normalizza(x))), aggiornato: new Date().toISOString(), codice_pratica: "" });
+      } catch { toast("Non riesco a creare il computo di esempio: riprova da «Rivedi l'introduzione»."); return; }
+    }
+    vistaPrima.current = vista; piantaAperta.current = false;
+    setStaccato(false); setHome(true); setIntro(0);
+  }
+  useEffect(() => {
+    if (ONLINE && stato === "ok" && !lista.length && intro == null && !ls.get(chiaveIntro())) avviaIntroduzione();
+  }, [stato, lista.length]);
+  // apre la parte del programma che il passaggio spiega
+  const preparaIntro = (p) => {
+    const stretto = matchMedia("(max-width:820px)").matches;
+    if (p.dove === "home") { setHome(true); return; }
+    const id = idEsempio();
+    if (id && (home || doc?.id !== id)) { if (doc?.id !== id) scegli(id); setHome(false); }
+    setTab("computo");
+    if (p.dove === "computo") { setVista(stretto ? "computo" : "entrambi"); return; }
+    setVista(stretto ? "disegno" : "entrambi");
+    setPannello(p.dove);
+    // la pianta di esempio si apre una volta, se il computo non ha ancora disegni (la scala è già giusta: metri)
+    if (p.dove === "disegno" && c && !(c.disegni ?? []).length && !piantaAperta.current) {
+      piantaAperta.current = true;
+      fetch(PIANTA_ESEMPIO).then((r) => (r.ok ? r.blob() : Promise.reject()))
+        .then((b) => apriDisegno(new File([b], "pianta-esempio.dxf")))
+        .then((did) => did && applica((x) => ({ ...x, disegni: (x.disegni ?? []).map((d) => (d.id === did ? { ...d, scalaDaConfermare: false } : d)) })))
+        .catch(() => {});
+    }
+  };
+  async function fineIntroduzione(togli) {
+    setIntro(null);
+    if (vistaPrima.current) setVista(vistaPrima.current);
+    if (!togli) { toast("Il computo di esempio resta: lo togli quando vuoi da «I miei computi» con «Elimina»."); return; }
+    const id = idEsempio();
+    setHome(true);
+    if (!id) return;
+    try {
+      const a = await getAssets();
+      const d = await dbRef.current.col.doc(id).get();
+      const x = d?.exists ? JSON.parse(d.data().json ?? "{}") : {};
+      for (const g of x.disegni ?? []) if (g.asset) a?.elimina?.(g.asset);
+      await dbRef.current.col.doc(id).delete();
+      if (selId === id) { setSelId(null); ls.set("cdwg-sel", ""); }
+      toast("Computo di esempio tolto. Crea il tuo con «Nuovo computo».");
+    } catch { toast("Non riesco a togliere il computo di esempio: eliminalo da «I miei computi»."); }
+  }
+
   return (
     <div className={"app vista-" + vistaEff + (FILE ? "" : " con-cmd")}>
-      <header className="testata">
+      <header className={"testata" + (home ? " in-home" : "")}>
         <div className="marchio"><Marchio /><span>Computo<span className="piu">Tecnico</span></span></div>
         {home ? (
           <>
@@ -1864,6 +1922,7 @@ function App() {
           caricamento={DESKTOP ? recenti === null : stato === "attesa"}
           desktop={DESKTOP}
           azioni={azioniHome}
+          intro={ONLINE && stato === "ok" && intro == null ? avviaIntroduzione : null}
           piano={DESKTOP && !abbonato() && recenti ? { usati: recenti.filter((x) => x.esiste).length, max: LIMITE_FREE } : null}
           account={DESKTOP && window.ctDesktop?.account ? { ...account, voci: vociConto, accedi: accediAccount, esci: esciAccount, aggiorna: aggiornaAccount, azioni: azioniConto } : null}
           nuovo={() => { nuovoComputo(); setHome(false); }}
@@ -2013,6 +2072,7 @@ function App() {
       </div>
       )}
       {ONLINE && <AvvisoAbbonamento />}
+      {intro != null && <Introduzione passo={intro} vai={setIntro} fine={fineIntroduzione} prepara={preparaIntro} />}
       {!FILE && !ONLINE && c && <Assistente c={c} voceAttiva={voceAttiva} getC={getC} setC={setC} docId={doc?.id} sorgente={sorgentePrezzari} prezzari={prezzari} />}
       {drag?.x != null && <div className="fantasma" style={{ left: drag.x + 12, top: drag.y + 8 }}>{drag.etichetta}</div>}
       {collega && <CollegaAI chiudi={() => setCollega(false)} toast={toast} />}

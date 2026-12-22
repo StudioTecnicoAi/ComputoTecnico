@@ -18,9 +18,9 @@ function Righe({ voci, azioni, desktop, conto, lavoro, esegui, menu, setMenu }) 
   return (
     <ul className="home-lista">
       {voci.map((v) => (
-        <li key={v.chiave} className={"home-voce" + (v.mancante ? " mancante" : "")}>
+        <li key={v.chiave} className={"home-voce" + (v.mancante ? " mancante" : "") + (v.esempio ? " esempio" : "")}>
           <button className="home-apri" onClick={() => !v.mancante && azioni.apri(v)} disabled={v.mancante || lavoro === v.chiave} title={v.mancante ? "Il file non si trova più in questa posizione" : "Apri il computo"}>
-            <span className="home-titolo">{v.titolo || "Computo senza titolo"}</span>
+            <span className="home-titolo">{v.titolo || "Computo senza titolo"}{v.esempio && <span className="home-tag">dati inventati</span>}</span>
             {v.committente && <span className="home-committente">{v.committente}</span>}
             <span className="home-dett">
               {v.codice && <span className="home-codice">{v.codice}</span>}
@@ -56,9 +56,10 @@ function Righe({ voci, azioni, desktop, conto, lavoro, esegui, menu, setMenu }) 
 /**
  * voci: [{ chiave, titolo, codice, totale, quando, nota?, mancante? }]
  * azioni: { apri(v), json(v), excel(v), elimina(v), mostra?(v), copiaNelConto?(v) }
+ * intro (solo online): avvia l'introduzione guidata con il computo di esempio
  * account (solo desktop): { stato: "no"|"carico"|"ok"|"errore", utente, attivo, voci, errore, inAccesso, accedi(), esci(), aggiorna(), azioni }
  */
-export function ElencoComputi({ voci, caricamento, desktop, azioni, nuovo, importa, avviso, account, piano }) {
+export function ElencoComputi({ voci, caricamento, desktop, azioni, nuovo, importa, avviso, account, piano, intro }) {
   const [q, setQ] = useState("");
   const [versione, setVersione] = useState(null);
   const [verifico, setVerifico] = useState(false);
@@ -146,6 +147,12 @@ export function ElencoComputi({ voci, caricamento, desktop, azioni, nuovo, impor
           {account.stato === "ok" && !vociConto.length && <p className="aiuto">Nel tuo account non ci sono ancora computi. Per copiarne uno dal computer: Scarica › Copia nel tuo account.</p>}
           {!!visibiliConto.length && <Righe voci={visibiliConto} azioni={account.azioni} conto {...comuni} />}
         </section>
+      )}
+      {intro && (
+        <footer className="home-piede">
+          <span>Prima volta qui? Un giro di cinque passaggi con un computo di esempio.</span>
+          <button className="btn" onClick={intro}>Rivedi l'introduzione</button>
+        </footer>
       )}
       {desktop && window.ctDesktop?.verificaAggiornamenti && (
         <footer className="home-piede">
