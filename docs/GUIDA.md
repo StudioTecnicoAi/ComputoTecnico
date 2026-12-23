@@ -33,7 +33,7 @@ La stessa guida è dentro il programma (tasto «Guida» o F1) e su studiotecnico
 
 ComputoTecnico serve a fare **computi metrici estimativi**, prendendo le misure direttamente dai **disegni DWG e DXF**, con i **prezzari** che scegli tu e, se vuoi, con l'aiuto della **tua AI** (Claude o un'altra app compatibile).
 
-Senza account è **gratuito**, con fino a **5 computi salvati** su questo computer. Con l'abbonamento (4,99 € al mese) i computi sono illimitati e sincronizzati con l'account, e hai i **prezzari regionali** già pronti, l'assistenza e le novità in anteprima.
+Senza account è **gratuito**, con fino a **5 computi salvati** su questo computer. Con l'abbonamento (piani e prezzi su studiotecnico.ai/prezzi) i computi sono illimitati e sincronizzati con l'account, e hai i **prezzari regionali** già pronti, l'assistenza e le novità in anteprima.
 
 Tutto resta sul tuo computer: computi, disegni e prezzari non vengono inviati a nessuno. L'unica eccezione è se scegli di collegare il tuo account online (capitolo «Il tuo account online»).
 

@@ -1907,7 +1907,7 @@ function App() {
           <div className="modale limite-free" role="dialog" aria-label="Limite del piano gratuito" onClick={(e) => e.stopPropagation()}>
             <h2>Hai già {LIMITE_FREE} computi salvati</h2>
             <p>Il piano gratuito permette fino a {LIMITE_FREE} computi salvati su questo computer. Puoi continuare a lavorare su quelli che hai, oppure eliminare da «I miei computi» quelli che non ti servono più.</p>
-            <p>Con l'abbonamento (4,99 € al mese) i computi sono illimitati e sincronizzati con l'account, e hai i prezzari regionali già pronti, l'assistenza e le novità in anteprima.</p>
+            <p>Con l'abbonamento (piani e prezzi su studiotecnico.ai/prezzi) i computi sono illimitati e sincronizzati con l'account, e hai i prezzari regionali già pronti, l'assistenza e le novità in anteprima.</p>
             <div className="modale-azioni">
               <a className="btn pieno" href="https://app.studiotecnico.ai/account" target="_blank" rel="noreferrer">Scopri l'abbonamento</a>
               {DESKTOP && window.ctDesktop?.account && account.stato === "no" && <button className="btn" onClick={() => { setLimiteFree(false); accediAccount(); }}>Ho già un account: accedi</button>}
