@@ -73,7 +73,7 @@ function collezione(b44, percorso) {
       osservatori.get(nome).add(presto);
       return () => { vivo = false; clearTimeout(t); osservatori.get(nome)?.delete(presto); try { off?.(); } catch {} };
     },
-    add: async (dati) => { const r = await E.create(dati); avvisa(nome); return { id: r.id }; },
+    add: async (dati) => { const r = await E.create(nome === "Computo" ? { ...dati, ...(await campiSpazio()) } : dati); avvisa(nome); return { id: r.id }; },
     doc: (id) => ({
       get: async () => { const r = await trova(id); return { exists: !!r, data: () => (r ? pulito(r) : undefined) }; },
       set: async (dati) => {
@@ -104,7 +104,7 @@ function disegni(b44) {
     upload: async (blob) => {
       const gz = await new Response(blob.stream().pipeThrough(new CompressionStream("gzip"))).blob();
       const { file_uri } = await b44.integrations.Core.UploadPrivateFile({ file: new File([gz], "disegno.json.gz", { type: "application/gzip" }) });
-      const r = await b44.entities.Disegno.create({ file_uri, byte: gz.size });
+      const r = await b44.entities.Disegno.create({ file_uri, byte: gz.size, ...(await campiSpazio()) });
       return { id: r.id };
     },
     elimina: (id) => b44.entities.Disegno.delete(id).catch(() => {}),
@@ -125,7 +125,7 @@ export function installaOnline() {
   const b44 = createClient({ appId: APP_ID, token, serverUrl: "", requiresAuth: false });
   let io = null;
   const utente = () => (io ??= b44.auth.me().catch((e) => { if (e?.status === 401 || e?.status === 403) accedi(); throw e; }));
-  window.ctOnline = { b44, utente, esci: () => { try { localStorage.removeItem(CHIAVE_TOKEN); } catch {} b44.auth.logout("/"); } };
+  window.ctOnline = { b44, utente, prendiComputo, esci: () => { try { localStorage.removeItem(CHIAVE_TOKEN); } catch {} b44.auth.logout("/"); } };
   window.claude = {
     use: async (nome) => {
       if (nome === "db") { await utente(); return { collection: (p) => collezione(b44, p) }; }
@@ -137,6 +137,19 @@ export function installaOnline() {
   };
   return true;
 }
+
+// ---------- spazio unico dello studio (piano gestionale + quattro app) ----------
+// Chi è in uno studio crea i computi nello spazio dello studio (li vedono i colleghi); un computo dello studio lo
+// modifica una persona alla volta: chi salva lo «prende» per qualche minuto e, se lo tiene un collega, salva una copia.
+let spazio = null;
+const chiamaSpazio = async (metodo, corpo) => {
+  const r = await fetch("/api/spazio", { method: metodo, headers: { Authorization: "Bearer " + leggiToken(), "X-App-Id": APP_ID, ...(corpo ? { "content-type": "application/json" } : {}) }, body: corpo ? JSON.stringify(corpo) : undefined });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.errore || "spazio dello studio non raggiungibile");
+  return d;
+};
+export const campiSpazio = async () => ((spazio ??= chiamaSpazio("GET").catch(() => { spazio = null; return { campi: {} }; })), (await spazio).campi ?? {});
+export const prendiComputo = (id) => chiamaSpazio("POST", { entita: "Computo", id }).catch(() => ({ libero: true }));
 
 // Stato dell'abbonamento (prova di 14 giorni, poi mensile o annuale): lo calcola il server dell'app.
 export async function statoAbbonamento() {

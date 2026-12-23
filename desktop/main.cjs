@@ -362,7 +362,7 @@ async function configuraUno(cfg) {
   await fsp.writeFile(cfg, JSON.stringify(dati, null, 2));
 }
 // account di app.studiotecnico.ai (facoltativo): gli errori tornano all'interfaccia con un codice
-const conCodice = (fn) => async (...a) => { try { return { ok: true, dati: await fn(...a) }; } catch (e) { return { ok: false, errore: String(e.message || e), codice: e.codice ?? null, aggiornato: e.aggiornato }; } };
+const conCodice = (fn) => async (...a) => { try { return { ok: true, dati: await fn(...a) }; } catch (e) { return { ok: false, errore: String(e.message || e), codice: e.codice ?? null, aggiornato: e.aggiornato, studio: !!e.studio }; } };
 // pulsante «Verifica aggiornamenti» nella pagina iniziale (lo stesso controllo del menu Aiuto)
 ipcMain.handle("aggiornamenti-verifica", () => controllaAggiornamenti(true));
 ipcMain.handle("versione", () => app.getVersion());
