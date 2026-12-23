@@ -46,7 +46,7 @@ async function richiesta(metodo, percorso, corpo, grezzo) {
   const r = await net.fetch(BASE + percorso, { method: metodo, headers, body });
   if (r.status === 401) { await scriviToken(null); throw Object.assign(new Error("l'accesso all'account è scaduto: accedi di nuovo"), { codice: "accesso" }); }
   const dati = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(dati.errore || dati.error || "richiesta non riuscita (" + r.status + ")"), { codice: r.status, aggiornato: dati.aggiornato });
+  if (!r.ok) throw Object.assign(new Error(dati.errore || dati.error || "richiesta non riuscita (" + r.status + ")"), { codice: r.status, aggiornato: dati.aggiornato, studio: !!dati.studio });
   return dati;
 }
 

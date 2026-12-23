@@ -188,6 +188,9 @@ function useComputi() {
   return { stato, lista, dbRef };
 }
 
+// nome della copia di un computo dello studio salvata da chi è arrivato per secondo (come nel server)
+const copiaDi = (nome, chi) => `${String(nome || "Computo").replace(/ \(copia di [^)]*\)$/, "")} (copia di ${String(chi || "").trim() || "un collega"})`;
+
 // ---------- storia annulla/ripeti ----------
 function useStoria() {
   const [s, set] = useState(null);
@@ -967,7 +970,7 @@ function App() {
 
   // disegni appena caricati nell'account: si segna il loro id nel computo aperto, senza toccare il resto
   const segnaAsset = (x) => applica((y) => ({ ...y, disegni: (y.disegni ?? []).map((g) => { const a = !g.asset && x.disegni?.find((d) => d.id === g.id)?.asset; return a ? { ...g, asset: a } : g; }) }));
-  const salvaConto = async (auto, sovrascrivi) => {
+  const salvaConto = async (auto, sovrascrivi, copia) => {
     const k = contoRef.current;
     setSalvo(true);
     if (!k) {
@@ -1000,7 +1003,16 @@ function App() {
         if (r.ok) x = { ...x, disegni: x.disegni.map((g) => (g.id === d.id ? { ...g, asset: r.dati } : g)) };
       }
       if (x !== c) segnaAsset(x); // subito: se il salvataggio poi non riesce, al tentativo dopo non si ricaricano
-      const r = await chiediConto("PUT", "/api/desktop/computi/" + k.id, { computo: x, totale: K.totale(K.calcola(x)), aggiornato: k.aggiornato, impronta: k.impronta, sovrascrivi: !!sovrascrivi });
+      const r = await chiediConto("PUT", "/api/desktop/computi/" + k.id, { computo: x, totale: K.totale(K.calcola(x)), aggiornato: k.aggiornato, impronta: k.impronta, sovrascrivi: !!sovrascrivi, copia: !!copia });
+      // computo dello studio cambiato da un collega: la mia versione è diventata un computo nuovo, si continua su quello
+      if (r.copia) {
+        x = { ...x, intestazione: { ...x.intestazione, oggetto: r.nome } };
+        ricordaConto({ ...k, id: r.id, nome: r.nome, aggiornato: r.aggiornato, impronta: impronta(JSON.stringify(x)) });
+        setConflitto(false);
+        applica(() => x);
+        toast("Salvato come copia nell'account: «" + r.nome + "». L'originale resta come l'ha lasciato il collega.");
+        return true;
+      }
       ricordaConto({ ...k, aggiornato: r.aggiornato, impronta: impronta(JSON.stringify(x)) });
       setConflitto(false);
       if (x !== c) applica(() => x);
@@ -1008,6 +1020,11 @@ function App() {
       if (auto) setUltimoAuto(new Date()); else toast("Salvato nel tuo account");
       return true;
     } catch (e) {
+      if (e.codice === 409 && e.studio) {
+        if (auto) { setConflitto(true); toast("Un collega ha modificato questo computo dello studio: il salvataggio automatico è in pausa. Premi Salva per salvare la tua versione come copia."); return false; }
+        if (confirm("Un collega ha modificato questo computo dello studio dopo che l'hai aperto qui, e il suo lavoro non si sovrascrive.\n\nOK: salva la tua versione come copia nell'account (computo nuovo «… (copia di …)»).\nAnnulla: non salvare (puoi tenerne una copia sul computer con «Salva con nome»).")) return salvaConto(false, false, true);
+        return false;
+      }
       if (e.codice === 409) {
         if (auto) { setConflitto(true); toast("Questo computo è stato modificato altrove (app online o AI): il salvataggio automatico è in pausa. Premi Salva per decidere."); return false; }
         if (confirm("Questo computo è stato modificato altrove (app online o AI) dopo che l'hai aperto qui.\n\nOK: sovrascrivi con la versione che vedi in questo programma.\nAnnulla: non salvare (puoi tenerne una copia sul computer con «Salva con nome»).")) return salvaConto(false, true);
@@ -1035,7 +1052,19 @@ function App() {
       if (!doc || doc.id === "locale") {
         const r = await db.col.add({ ...dati, codice_pratica: c.codice_pratica ?? "" });
         setLocale(null); setSelId(r.id); ls.set("cdwg-sel", r.id);
-      } else await db.col.doc(doc.id).update(dati);
+      } else {
+        // online, computo dello studio: se un collega lo sta modificando non si sovrascrive, si salva una copia
+        const uso = await window.ctOnline?.prendiComputo?.(doc.id);
+        if (uso && !uso.libero) {
+          const nome = copiaDi(dati.nome, (await window.ctOnline.utente().catch(() => null))?.full_name);
+          const x = { ...c, intestazione: { ...c.intestazione, oggetto: nome } };
+          const r = await db.col.add({ ...dati, nome, json: JSON.stringify(x), codice_pratica: c.codice_pratica ?? "" });
+          setSelId(r.id); ls.set("cdwg-sel", r.id);
+          toast(`${uso.chi} sta modificando questo computo dello studio: la tua versione è salvata come copia, «${nome}».`);
+          return true;
+        }
+        await db.col.doc(doc.id).update(dati);
+      }
       if (auto) setUltimoAuto(new Date()); else toast("Salvato");
       return true;
     } catch (e) {
@@ -1138,7 +1167,7 @@ function App() {
     const r = await window.ctDesktop.account.richiesta(metodo, percorso, corpo);
     if (!r.ok) {
       if (r.codice === "accesso") setAccount({ stato: "no" });
-      throw Object.assign(new Error(r.errore), { codice: r.codice, aggiornato: r.aggiornato });
+      throw Object.assign(new Error(r.errore), { codice: r.codice, aggiornato: r.aggiornato, studio: !!r.studio });
     }
     return r.dati;
   };
