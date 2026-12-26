@@ -6,8 +6,8 @@
 
 export default {
   app: "ComputoTecnico",
-  versione: "0.1.12",
-  aggiornata: "2026-12-17",
+  versione: "0.1.13",
+  aggiornata: "2026-12-26",
   sito: "https://studiotecnico.ai/guide/computotecnico",
   introduzione:
     "Come si fa un computo metrico estimativo con ComputoTecnico: voci e righe di misura, misure prese dal DWG o DXF, prezzari, SAL, stampa in PDF ed Excel e collegamento alla tua AI.",
