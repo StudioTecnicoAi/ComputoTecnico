@@ -45,6 +45,9 @@ const num = (x) => {
   if (/^-?\d+([.,]\d+)?$/.test(t)) return Number(t.replace(",", "."));
   return t;
 };
+// esito di una modifica alle misure: quantità della voce e, se ci sono, le misure che non si leggono
+const esito = (r) => "ok, quantità voce = " + K.fmt(r.quantita)
+  + (r.errori ? ". ATTENZIONE, righe fuori dal totale perché una misura non si legge: " + r.righe.flatMap((f, j) => (f.errori ? ["riga " + (j + 1) + " " + Object.values(f.errori).join(", ")] : [])).join("; ") : "");
 const pulisciRiga = (m, c) => {
   const r = {};
   if (m.desc) r.desc = String(m.desc);
@@ -142,7 +145,7 @@ export function strumenti(getC, setC, avviso, sorgente, prezzari) {
         avviso("Aggiungo misure alla voce " + numero(c, id) + "…");
         const y = K.aggiungiMisure(c, i, (righe ?? []).map((m) => pulisciRiga(m, c)));
         setC(y);
-        return "ok, quantità voce = " + K.fmt(K.calcola(y)[i].quantita);
+        return esito(K.calcola(y)[i]);
       },
     },
     {
@@ -159,7 +162,7 @@ export function strumenti(getC, setC, avviso, sorgente, prezzari) {
         if (inp.vedi !== undefined) p.vedi = inp.vedi || undefined;
         const y = K.setMisura(c, i, j, p);
         setC(y);
-        return "ok, quantità voce = " + K.fmt(K.calcola(y)[i].quantita);
+        return esito(K.calcola(y)[i]);
       },
     },
     {
