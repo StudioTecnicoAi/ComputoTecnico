@@ -108,6 +108,7 @@ In alto scegli cosa vedere: «Computo», «Computo + disegno/prezzario» (affian
 Ogni voce ha le sue righe di misura con designazione, parti uguali, lunghezza, larghezza e altezza o peso; la quantità si calcola da sola.
 
 - Nelle celle puoi scrivere anche espressioni come 2,5+3,40.
+- Una misura che non si legge (per esempio delle lettere, oppure 1.250, che può essere 1250 o 1,25) diventa rossa e la riga resta fuori dal totale finché non la correggi.
 - La colonna «Vedi voce» richiama la quantità di una voce precedente.
 - Le voci si spostano trascinandole.
 - Ctrl+Z annulla e Ctrl+Y ripete (⌘Z e ⌘⇧Z sul Mac).
@@ -249,7 +250,7 @@ I prezzari importati restano nella cartella dati del programma (menu Aiuto › A
 
 L'aspetto resta salvato nel computo. «Usa come predefinito» lo applica anche ai computi che non ne hanno uno proprio.
 
-Nell'Excel quantità, importi e totali sono formule. Il file Excel si riapre in ComputoTecnico senza perdere nulla.
+Nell'Excel quantità, importi e totali sono formule. Il file Excel si riapre in ComputoTecnico: prezzi, misure e testi cambiati nel foglio «Computo» vengono riportati, e un riquadro elenca che cosa è cambiato e che cosa resta da controllare.
 
 ![Anteprima di stampa con il pannello Aspetto](immagini/ct-anteprima-stampa.jpg)
 

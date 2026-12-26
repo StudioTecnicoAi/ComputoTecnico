@@ -1,19 +1,13 @@
 // Importazione dei prezzari nel formato interno dell'app.
-// Formato: { id, nome, ente, anno, fonte, note, nodi: [[codice, titolo]], testi: { codicePadre: [titolo, testo] },
+// Formato: { id, nome, ente, anno, fonte, note, nodi: [[codice, titolo, padre?]], capitoli?: [codice], testi: { codicePadre: [titolo, testo] },
 //            voci: [[codice, breve, padre, um, prezzo, tipo, capitolo, sg, estesa]] }
+// capitoli: nodi che sono solo titoli dell'elenco e non entrano nella descrizione delle voci
 // sg: 1 = prezzo comprensivo di spese generali e utile, 0 = al netto, 2 = vedi avvertenze del prezzario
 import { caricaLib } from "./anteprima.jsx";
+import { pulisci, testoLungo, numero } from "./tabellaPrezzario.js";
+export { daTabella } from "./tabellaPrezzario.js";
 
-const pulisci = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
-const testoLungo = (s) => String(s ?? "").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
 export const idDa = (s) => (pulisci(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "prezzario") + "-" + Date.now().toString(36).slice(-4);
-const numero = (x) => {
-  if (typeof x === "number") return x;
-  const t = String(x ?? "").replace(/€|\s/g, "");
-  if (!t) return NaN;
-  // 1.234,56 · 1234,56 · 1234.56
-  return Number(/,\d{1,4}$/.test(t) ? t.replace(/\./g, "").replace(",", ".") : t.replace(/,/g, ""));
-};
 
 // ---------- riconoscimento del tipo di file ----------
 export function tipoFile(nome) {
@@ -123,23 +117,6 @@ export function proponiColonne(righe) {
     if (j >= 0) map[k] = j;
   }
   return { rigaIntestazione: meglio > 0 ? hr : -1, colonne: map };
-}
-
-export function daTabella(righe, { rigaIntestazione, colonne, nome, sg = 1 }) {
-  const nodi = [], capi = new Map(), voci = [];
-  for (let i = rigaIntestazione + 1; i < righe.length; i++) {
-    const r = righe[i];
-    const g = (k) => (colonne[k] == null ? "" : r[colonne[k]]);
-    const codice = pulisci(g("codice"));
-    const prezzo = numero(g("prezzo"));
-    const breve = pulisci(g("breve"));
-    if (!codice || !breve || isNaN(prezzo)) continue;
-    const cap = pulisci(g("capitolo")) || "VOCI";
-    if (!capi.has(cap)) { capi.set(cap, "C" + String(capi.size + 1).padStart(3, "0")); nodi.push([capi.get(cap), cap]); }
-    voci.push([codice, breve.length > 220 ? breve.slice(0, 217) + "…" : breve, capi.get(cap), pulisci(g("um")), prezzo, "lavorazione", cap, sg, testoLungo(g("estesa")) || (breve.length > 220 ? breve : "")]);
-  }
-  if (!voci.length) throw new Error("nessuna voce letta: controlla le colonne scelte (servono codice, descrizione, unità di misura e prezzo)");
-  return { nome, ente: nome, anno: "", fonte: "", note: sg ? "" : "Prezzi al netto di spese generali e utile", nodi, testi: {}, voci };
 }
 
 export function controllaJson(d) {

@@ -1,7 +1,7 @@
 // Pannello disegno: visualizzatore DWG/DXF, strumenti di misura e inserimento nel computo
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Visore } from "./visore.js";
-import { fmt, CAMPI } from "./calc.js";
+import { fmt, CAMPI, testoNumero, valido, problemaMisura } from "./calc.js";
 
 export { UNITA, SCELTE_UNITA, lunghezzaPunti, areaPunti, fattoreIniziale, grezzoDa, applicaRegola } from "./misureDisegno.js";
 import { UNITA, SCELTE_UNITA, stimaScala, lunghezzaPunti, areaPunti, fattoreIniziale, grezzoDa, applicaRegola, entiNelRiquadro, controllaScala, togliVertice, minimoPunti, arrotondaPunti, contorno } from "./misureDisegno.js";
@@ -723,7 +723,7 @@ function Inserimento({ ricollega, ricollegaRiga, colIniz, modificaForma, sorgent
     const base = {};
     for (const [kk] of CAMPI) {
       const t = String(extra[kk] ?? "").trim();
-      if (t) base[kk] = /^-?\d+([.,]\d+)?$/.test(t) ? Number(t.replace(",", ".")) : t;
+      if (t) base[kk] = testoNumero(t);
     }
     if (col !== "par" && base.par === undefined) base.par = 1;
     const riga = (d, raw, dwg) => ({ desc: d, ...base, [col]: conv(raw), dwg: { d: dSel.id, k, c: col, ...dwg } });
@@ -791,7 +791,7 @@ function Inserimento({ ricollega, ricollegaRiga, colIniz, modificaForma, sorgent
         {CAMPI.filter(([kk]) => kk !== col).map(([kk, n]) => (
           <label key={kk} className="corto">
             {n}
-            <input className="campo num" value={extra[kk]} placeholder={kk === "par" ? "1" : ""} onChange={(e) => setExtra({ ...extra, [kk]: e.target.value })} onKeyDown={(e) => e.stopPropagation()} />
+            <input className={"campo num" + (valido(extra[kk]) ? "" : " invalido")} title={problemaMisura(extra[kk]) ?? undefined} value={extra[kk]} placeholder={kk === "par" ? "1" : ""} onChange={(e) => setExtra({ ...extra, [kk]: e.target.value })} onKeyDown={(e) => e.stopPropagation()} />
           </label>
         ))}
         {!man && usate.length > 1 && !ricollega && (

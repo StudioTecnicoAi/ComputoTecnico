@@ -3,6 +3,7 @@
 import ExcelJS from "exceljs";
 import { modello } from "./modello.js";
 import { calcola } from "../calc.js";
+import { riportaModifiche } from "./excelModifiche.js";
 
 const argb = (h) => "FF" + h.replace("#", "").toUpperCase();
 const chiaro = (h, f) => "FF" + [1, 3, 5].map((i) => Math.round(parseInt(h.slice(i, i + 2), 16) + (255 - parseInt(h.slice(i, i + 2), 16)) * f).toString(16).padStart(2, "0")).join("").toUpperCase();
@@ -38,6 +39,8 @@ export async function generaExcel(c, a) {
     try { logoId = wb.addImage({ base64: a.logo, extension: /^data:image\/png/i.test(a.logo) ? "png" : "jpeg" }); } catch { logoId = null; }
   }
 
+  let cellaTotaleCopertina = null; // si scrive dopo il foglio Computo, di cui richiama il totale
+
   // ---------- copertina ----------
   if (a.copertina) {
     const ws = wb.addWorksheet("Copertina", { views: [{ showGridLines: false }] });
@@ -58,7 +61,7 @@ export async function generaExcel(c, a) {
     r++;
     if (M.oggetto) scrivi(M.oggetto, { size: 14 }, 40);
     if (M.titoloLavori) scrivi(M.titoloLavori, { bold: true, color: { argb: cF } });
-    if (M.est) { r++; scrivi("IMPORTO DEI LAVORI", { size: fs - 1, color: { argb: GRIGIO } }); const cell = ws.getCell(r, 2); cell.value = M.totale; cell.numFmt = "€ " + NUM; cell.font = font({ size: 14, bold: true, color: { argb: cT } }); cell.alignment = { horizontal: "left" }; r++; }
+    if (M.est) { r++; scrivi("IMPORTO DEI LAVORI", { size: fs - 1, color: { argb: GRIGIO } }); const cell = ws.getCell(r, 2); cellaTotaleCopertina = cell; cell.numFmt = "€ " + NUM; cell.font = font({ size: 14, bold: true, color: { argb: cT } }); cell.alignment = { horizontal: "left" }; r++; }
     r += 3;
     if (M.data) scrivi(M.data);
     if (M.firma || M.tecnico) {
@@ -103,7 +106,9 @@ export async function generaExcel(c, a) {
   let misInizio = null;
   let alterna = false;
   const rigaFill = (riga, h) => { for (let k = 1; k <= N; k++) riga.getCell(k).fill = fill(h); };
-  const totCatRiga = {};
+  const totCatRiga = {}, totSupRiga = {};
+  const sommanoRiga = {}; // id della voce → riga del suo SOMMANO, per i «vedi voce» e per il SAL
+  const rimandi = [];
   for (const x of M.righe) {
     const riga = ws.getRow(r);
     if (x.tipo === "sup") {
@@ -142,12 +147,18 @@ export async function generaExcel(c, a) {
       des.font = font({ size: fs - 1, color: { argb: GRIGIO } });
       des.alignment = { indent: 2, wrapText: true, vertical: "top" };
       for (const k of ["par", "lung", "larg", "h"]) {
-        const v = x.dims[k];
+        const v = x.dims[k] ?? x.illeggibili[k];
         if (v == null) continue;
         const cell = riga.getCell(K[k]);
         cell.value = v; cell.numFmt = "#,##0.00##"; cell.font = font({ size: fs - 1, color: { argb: GRIGIO } });
       }
-      if (x.qta != null) { const cell = riga.getCell(K.q); cell.value = x.qta; cell.numFmt = NUM; cell.font = font({ size: fs - 1, color: { argb: x.negativa ? "FFB3261E" : GRIGIO } }); }
+      if (x.qta != null) {
+        const cell = riga.getCell(K.q);
+        const dims = `${L("par")}${r}:${L("h")}${r}`;
+        if (x.vedi) rimandi.push({ cell, id: x.vedi, dims, qta: x.qta });
+        cell.value = x.diretta || x.vedi ? x.qta : { formula: `ROUND(PRODUCT(${dims}),2)`, result: x.qta };
+        cell.numFmt = NUM; cell.font = font({ size: fs - 1, color: { argb: x.negativa ? "FFB3261E" : GRIGIO } });
+      }
       if (a.righe_alternate && alterna) rigaFill(riga, cR);
     } else if (x.tipo === "sommano") {
       riga.getCell(K.des).value = "SOMMANO " + x.um;
@@ -165,6 +176,7 @@ export async function generaExcel(c, a) {
         i.numFmt = NUM; i.font = font({ bold: true });
       }
       riga.getCell(K.cat).value = catNome;
+      sommanoRiga[x.id] = r;
       if (a.righe_alternate && alterna) rigaFill(riga, cR);
       misInizio = null;
     } else if (x.tipo === "totcat" || x.tipo === "totsup") {
@@ -179,10 +191,11 @@ export async function generaExcel(c, a) {
       i.value = { formula: f || "0", result: x.importo };
       i.numFmt = NUM; i.font = font({ bold: true, color: { argb: cT } });
       for (let k = 1; k <= N; k++) { riga.getCell(k).border = { top: { style: "thin", color: { argb: cF } } }; if (sup) riga.getCell(k).fill = fill(cR); }
-      if (sup) tuttiCat.push(r); else { supCelle.push(r); catCelle.push(r); totCatRiga[x.gruppo] = r; }
+      if (sup) { tuttiCat.push(r); totSupRiga[x.gruppo] = r; } else { supCelle.push(r); catCelle.push(r); totCatRiga[x.gruppo] = r; }
     }
     r++;
   }
+  for (const x of rimandi) if (sommanoRiga[x.id]) x.cell.value = { formula: `ROUND(PRODUCT(${L("q")}${sommanoRiga[x.id]},${x.dims}),2)`, result: x.qta };
   if (M.est) {
     const riga = ws.getRow(r + 1);
     ws.mergeCells(r + 1, 1, r + 1, K.i - 1);
@@ -196,6 +209,7 @@ export async function generaExcel(c, a) {
   }
   imposta(ws, "5:5");
   const totaleCella = M.est ? `Computo!$${L("i")}$${r + 1}` : null;
+  if (cellaTotaleCopertina) cellaTotaleCopertina.value = { formula: totaleCella, result: M.totale };
 
   // ---------- riepilogo ----------
   if (a.riepilogo && M.est) {
@@ -229,7 +243,7 @@ export async function generaExcel(c, a) {
       for (let k = 1; k <= 4; k++) { rt.getCell(k).font = font({ bold: true, color: { argb: cT } }); rt.getCell(k).border = { top: { style: "medium", color: { argb: cF } } }; }
       y += 3;
     };
-    if (M.riepiloghi.includes("supercategorie") && M.multiSup) tabella("Super categorie", M.riepSup, () => null);
+    if (M.riepiloghi.includes("supercategorie") && M.multiSup) tabella("Super categorie", M.riepSup, (x) => (totSupRiga[x.testo] ? `Computo!${L("i")}${totSupRiga[x.testo]}` : null));
     if (M.riepiloghi.includes("categorie") || !M.multiSup) tabella("Categorie", M.riepCat, (x) => (totCatRiga[x.sup + "/" + x.testo] ? `Computo!${L("i")}${totCatRiga[x.sup + "/" + x.testo]}` : null));
     imposta(wr);
   }
@@ -290,7 +304,9 @@ export async function generaExcel(c, a) {
     for (const x of rs) {
       const rw = wsS.getRow(y);
       rw.getCell(1).value = x.n; rw.getCell(2).value = x.v.tariffa ?? ""; rw.getCell(3).value = (x.v.descrizione ?? "").slice(0, 120);
-      rw.getCell(4).value = x.v.um ?? ""; rw.getCell(5).value = x.quantita; rw.getCell(6).value = x.v.prezzo ?? null;
+      rw.getCell(4).value = x.v.um ?? ""; const rc = sommanoRiga[x.v.id];
+      rw.getCell(5).value = rc ? { formula: `Computo!${L("q")}${rc}`, result: x.quantita } : x.quantita;
+      rw.getCell(6).value = x.v.prezzo == null ? null : rc ? { formula: `Computo!${L("p")}${rc}`, result: x.v.prezzo } : x.v.prezzo;
       rw.getCell(7).value = { formula: `ROUND(E${y}*F${y},2)`, result: x.importo ?? 0 };
       for (let s = 0; s < nS; s++) {
         const c0 = 8 + s * 3, lq = wsS.getColumn(c0).letter;
@@ -320,7 +336,8 @@ export async function generaExcel(c, a) {
   return { nome: M.nomeFile, xlsx: buf, fogli: wb.worksheets.filter((w) => w.state !== "veryHidden").map((w) => w.name) };
 }
 
-// rilegge un Excel prodotto da ComputoTecnico
+// rilegge un Excel prodotto da ComputoTecnico: { computo, modifiche, ignorate, originale }.
+// I dati completi vengono dal foglio nascosto; prezzi, misure e testi cambiati a mano nel foglio «Computo» si riportano.
 export async function leggiExcel(buf) {
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(buf);
@@ -330,7 +347,7 @@ export async function leggiExcel(buf) {
   wd.eachRow((row) => { js += String(row.getCell(1).value ?? ""); });
   const d = JSON.parse(js);
   if (d.formato !== "computotecnico" || !Array.isArray(d.computo?.voci)) throw new Error("dati del computo non validi");
-  return d.computo;
+  return { ...riportaModifiche(d.computo, wb.getWorksheet("Computo")), originale: d.computo };
 }
 
 function dimensioniImmagine(src) {

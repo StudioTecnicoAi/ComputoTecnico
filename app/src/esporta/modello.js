@@ -110,7 +110,7 @@ export function modello(c) {
   const pulito = (x) => (x && !/\.{3}/.test(x) ? x : "");
 
   // righe del computo, nell'ordine di stampa
-  const righe = [];
+  const righe = [], errori = [];
   const multiSup = alb.length > 1 || (alb[0] && alb[0].nome !== "LAVORI");
   for (const s of alb) {
     if (multiSup) righe.push({ tipo: "sup", codice: "S" + s.num, testo: s.nome, importo: s.tot, gruppo: s.nome });
@@ -123,9 +123,12 @@ export function modello(c) {
             const m = r.v.misure[j] ?? {};
             const dims = {};
             for (const [kk] of CAMPI) dims[kk] = f.vals[kk];
-            righe.push({ tipo: "misura", testo: f.vediN ? (f.desc ? f.desc + " " : "") + "(vedi voce n. " + f.vediN + ")" : f.desc, dims, qta: f.qta, formula: f.formule, testoDims: Object.fromEntries(Object.entries(dims).map(([a, b]) => [a, numDim(b)])), negativa: (f.qta ?? 0) < 0, vuota: !f.desc && f.qta == null && !m.vedi });
+            const errore = f.errori ? Object.values(f.errori).join("; ") : "";
+            if (errore) errori.push({ n: r.n, riga: j + 1, id: r.v.id, testo: errore });
+            const testo = f.vediN ? (f.desc ? f.desc + " " : "") + "(vedi voce n. " + f.vediN + ")" : f.desc;
+            righe.push({ tipo: "misura", riga: j, vedi: f.vediN ? m.vedi : undefined, diretta: !f.vediN && Object.hasOwn(m, "qta") && m.qta != null && m.qta !== "", errore, illeggibili: Object.fromEntries(Object.keys(f.errori ?? {}).map((kk) => [kk, String(m[kk])])), testo: errore ? (testo ? testo + " " : "") + "(misura non leggibile: " + errore + ")" : testo, dims, qta: f.qta, formula: f.formule, testoDims: Object.fromEntries(Object.entries(dims).map(([a, b]) => [a, numDim(b)])), negativa: (f.qta ?? 0) < 0, vuota: !f.desc && f.qta == null && !m.vedi && !errore });
           });
-          righe.push({ tipo: "sommano", n: r.n, um: r.v.um ?? "", qta: r.quantita, prezzo: est ? r.v.prezzo ?? null : null, importo: r.importo, np: est && r.v.prezzo == null });
+          righe.push({ tipo: "sommano", n: r.n, id: r.v.id, um: r.v.um ?? "", qta: r.quantita, prezzo: est ? r.v.prezzo ?? null : null, importo: r.importo, np: est && r.v.prezzo == null });
         }
       };
       voci(k.voci);
@@ -180,7 +183,7 @@ export function modello(c) {
   });
 
   return {
-    est, qe, totale, righe, riepSup, riepCat, riepiloghi, imprese, sal, multiSup,
+    est, qe, totale, righe, errori, riepSup, riepCat, riepiloghi, imprese, sal, multiSup,
     nuovaPagina: c.nuova_pagina ?? "nessuna",
     titolo: pulito(i.titolo) || (qe ? "QUADRO ECONOMICO" : est ? "COMPUTO METRICO ESTIMATIVO" : "COMPUTO METRICO"),
     titoloLavori: c.titolo_lavori || "",

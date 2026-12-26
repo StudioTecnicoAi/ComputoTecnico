@@ -3,8 +3,16 @@ export function arr2(e) {
   const t = Math.round(e * 1e9) / 1e9;
   return ((Math.sign(t) || 1) * Math.round(Math.abs(t) * 100 + 1e-9)) / 100;
 }
+// numeri come si scrivono a mano: 1.250,50 · 1´250,50 · 1.250.000 · 4,20 · 4.20 (tornano col punto decimale)
+const MIGLIAIA = /^[1-9]\d{0,2}\.\d{3}$/; // «1.250»: milleduecentocinquanta o 1,250?
+function numeroPulito(x) {
+  if (/^\d{1,3}(\.\d{3})+,\d*$/.test(x) || /^\d{1,3}(\.\d{3}){2,}$/.test(x)) return x.replace(/\./g, "").replace(",", ".");
+  if (/^\d{1,3}(,\d{3})+\.\d*$/.test(x)) return x.replace(/,/g, "");
+  return x.replace(/,/g, ".");
+}
+const puliti = (t) => t.replace(/\s+/g, "").replace(/(\d)[´'’](?=\d{3})/g, "$1").replace(/\d[\d.,]*/g, numeroPulito);
 function valuta(e) {
-  const t = e.replace(/,/g, ".").replace(/(^|[^\d)])\.(\d)/g, "$10.$2").replace(/\s+/g, "");
+  const t = puliti(e).replace(/,/g, ".").replace(/(^|[^\d)])\.(\d)/g, "$10.$2");
   if (!/^[0-9.+\-*/()]+$/.test(t)) throw new Error("Espressione non valida: " + e);
   let n = 0;
   const r = () => t[n];
@@ -27,9 +35,18 @@ export function leggiValore(e) {
   if (e == null || e === "") return [null, null];
   if (typeof e === "number") return [e, null];
   const t = String(e).trim();
+  if (MIGLIAIA.test(t.replace(/^-/, ""))) throw new Error("Numero ambiguo: " + t);
   const n = valuta(t);
   const f = /[+\-*/()]/.test(t.replace(/^-/, ""));
   return [n, f ? t : null];
+}
+// null se la misura si legge, altrimenti che cosa non va, da mostrare all'utente
+export function problemaMisura(e) {
+  if (e == null || e === "" || typeof e === "number") return null;
+  const t = String(e).trim();
+  try { leggiValore(t); return null; } catch {
+    return MIGLIAIA.test(t.replace(/^-/, "")) ? `«${t}» può essere ${t.replace(".", "")} o ${mostraNum(Number(t))}: scrivilo in uno dei due modi` : `«${t}» non è un numero`;
+  }
 }
 export const CAMPI = [["par", "par.ug."], ["lung", "lung."], ["larg", "larg."], ["h", "H/peso"]];
 
@@ -41,16 +58,17 @@ export function calcola(c) {
     const righe = (v.misure ?? []).map((g) => {
       const f = { desc: g.desc ?? "", vals: {}, formule: {}, qta: null, dwg: g.dwg };
       for (const k of ["par", "lung", "larg", "h"]) {
-        try { const [C, w] = leggiValore(g[k]); if (C !== null) { f.vals[k] = C; if (w) f.formule[k] = w; } } catch {}
+        try { const [C, w] = leggiValore(g[k]); if (C !== null) { f.vals[k] = C; if (w) f.formule[k] = w; } } catch { (f.errori ??= {})[k] = problemaMisura(g[k]); }
       }
       const prod = Object.values(f.vals).reduce((a, b) => a * b, 1);
       if (g.vedi) {
         const k = perId[g.vedi];
         f.vediN = k?.n; f.vediErr = !k; f.qta = k ? k.quantita * prod : null;
       } else if (g.qta !== undefined && g.qta !== null && g.qta !== "") {
-        try { f.qta = leggiValore(g.qta)[0]; } catch { f.qta = null; }
+        try { f.qta = leggiValore(g.qta)[0]; } catch { (f.errori ??= {}).qta = problemaMisura(g.qta); }
       } else if (Object.keys(f.vals).length) f.qta = prod;
-      if (f.qta !== null) f.qta = arr2(f.qta);
+      // una misura che non si legge non vale 1: la riga resta fuori dal totale finché non la si corregge
+      f.qta = f.errori || f.qta === null ? null : arr2(f.qta);
       return f;
     });
     const quantita = Math.round(righe.reduce((a, f) => a + (f.qta ?? 0), 0) * 100) / 100;
@@ -67,8 +85,9 @@ export function calcola(c) {
       salQ.push(alcuna ? q : 0);
       salI.push(v.prezzo != null && est ? arr2(q * v.prezzo) : 0);
     }
+    const errori = righe.filter((f) => f.errori).length;
     const r = {
-      v, idx, n: idx + 1,
+      v, idx, errori, n: idx + 1,
       supcat: v.supcat || "LAVORI", cat: v.cat || "VARIE", subcat: v.subcat || "",
       righe, quantita, salQ, salI,
       importo: v.prezzo != null && est ? arr2(quantita * v.prezzo) : null,
@@ -232,23 +251,23 @@ export function rinominaGruppo(c, path, nome) {
   if (path.length === 3 && c.sottocategorie) extra.sottocategorie = c.sottocategorie.map((u) => (u === i ? nome : u));
   return { ...c, voci, ...(s ? { ordine_capitoli: s } : {}), ...extra };
 }
+// testo scritto in una cella delle misure: numero quando si legge senza dubbi, altrimenti resta il testo (espressioni comprese)
 export function testoNumero(e) {
   const t = e.trim();
   if (!t) return undefined;
-  if (/^-?\d+(\.\d+)?$/.test(t)) return Number(t);
-  if (/^-?\d+,\d+$/.test(t)) return Number(t.replace(",", "."));
-  return t;
+  if (MIGLIAIA.test(t.replace(/^-/, ""))) return t;
+  const n = puliti(t);
+  return /^-?\d+(\.\d+)?$/.test(n) ? Number(n) : t;
 }
-export function valido(e) {
-  if (e == null || e === "" || typeof e === "number") return true;
-  try { leggiValore(e); return true; } catch { return false; }
-}
+export const valido = (e) => problemaMisura(e) === null;
 export const mostraNum = (e) => (e == null ? "" : typeof e === "number" ? String(e).replace(".", ",") : String(e));
+// prezzo scritto o incollato: undefined se vuoto, NaN se non si legge. Qui «1.250» è sempre milleduecentocinquanta
 export function leggiPrezzo(e) {
-  const t = e.trim().replace(/´|'|\s/g, "");
-  if (!t) return undefined;
-  const n = Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t);
-  return isNaN(n) ? undefined : n;
+  if (!e.trim()) return undefined;
+  const t = e.replace(/€|euro?\b/gi, "").trim();
+  if (MIGLIAIA.test(t.replace(/^-/, ""))) return Number(t.replace(".", ""));
+  const n = puliti(t);
+  return /^-?(\d+\.?\d*|\.\d+)$/.test(n) ? Number(n) : NaN;
 }
 // copia senza i collegamenti al disegno, per il generatore Excel/PDF
 export function perGeneratore(c) {
@@ -359,7 +378,7 @@ export function qtaSal(m, k) {
   let p = 1, n = 0;
   for (const kk of ["par", "lung", "larg", "h"]) {
     if (d[kk] == null || d[kk] === "") continue;
-    try { const [x] = leggiValore(d[kk]); if (x != null) { p *= x; n++; } } catch {}
+    try { const [x] = leggiValore(d[kk]); if (x != null) { p *= x; n++; } } catch { return null; }
   }
   return n ? arr2(p) : null;
 }

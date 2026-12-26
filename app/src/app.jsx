@@ -209,13 +209,14 @@ function useStoria() {
 }
 
 // ---------- campi ----------
-function Campo({ valore, onCambia, classe, valido = true, placeholder, lista, area, id, label }) {
+// valido: esito sul valore del computo; controlla: esito sul testo che si sta scrivendo
+function Campo({ valore, onCambia, classe, valido = true, controlla, placeholder, lista, area, id, label }) {
   const [v, setV] = useState(valore);
   const foc = useRef(false);
   useEffect(() => { if (!foc.current) setV(valore); }, [valore]);
   const p = {
     id, value: v, placeholder, list: lista, "aria-label": label,
-    className: "campo " + (classe ?? "") + (valido ? "" : " invalido"),
+    className: "campo " + (classe ?? "") + (valido && (!controlla || controlla(v ?? "")) ? "" : " invalido"),
     onFocus: () => (foc.current = true),
     onBlur: () => { foc.current = false; setV(valore); },
     onChange: (e) => { setV(e.target.value); onCambia(e.target.value); },
@@ -259,10 +260,11 @@ function TabellaMisure({ r, ctx }) {
                     {f.vediN && <span className="vedi">Vedi voce n° {f.vediN}</span>}
                     {f.vediErr && <span className="err">rimando non valido </span>}
                     {f.desc}
+                    {f.errori && <div className="misura-err">{Object.values(f.errori).join("; ")}. La riga non entra nel totale.</div>}
                   </td>
                   {CAMPI.map(([k]) => <td key={k}>{f.vals[k] !== undefined && <>{fmt(f.vals[k])}{f.formule[k] && <div className="formula">{f.formule[k]}</div>}</>}</td>)}
                   <td className="q">{fmt(f.qta)}</td>
-                  {k != null && CAMPI.map(([kk]) => <td key={"s" + kk} className="sal-c">{misure[j]?.sal?.[k]?.[kk] != null ? fmt(K.leggiValore(misure[j].sal[k][kk])[0]) : ""}</td>)}
+                  {k != null && CAMPI.map(([kk]) => <td key={"s" + kk} className="sal-c">{misure[j]?.sal?.[k]?.[kk] != null ? (K.valido(misure[j].sal[k][kk]) ? fmt(K.leggiValore(misure[j].sal[k][kk])[0]) : <span className="err">{misure[j].sal[k][kk]}</span>) : ""}</td>)}
                   {k != null && <td className="q sal-c">{fmt(K.qtaSal(misure[j] ?? {}, k))}</td>}
                 </tr>
               ))}
@@ -286,7 +288,8 @@ function TabellaMisure({ r, ctx }) {
             {misure.map((g, j) => {
               const f = r.righe[j] ?? { vals: {}, qta: null };
               return (
-                <tr key={j}>
+                <React.Fragment key={j}>
+                <tr>
                   <td className="l">
                     <div className="desc-dwg">
                       {g.dwg && <button className={"chip-dwg" + (g.dwg.perso ? " perso" : "")} title={(g.dwg.perso ? g.dwg.perso + " elementi non si trovano più nel disegno: il valore è quello dell'ultimo calcolo riuscito. " : "") + "Mostra su " + dn(g.dwg.d) + (g.dwg.regola ? " · regola " + (g.dwg.regola.tipo === "blocco" ? "blocco " + g.dwg.regola.nome : "layer " + g.dwg.regola.layers.join(", ")) : "")} onClick={() => mostraDwg(g.dwg, r.v.id)}><IcoDwg />{g.dwg.perso ? "DWG ⚠" : "DWG"}</button>}
@@ -331,6 +334,8 @@ function TabellaMisure({ r, ctx }) {
                     <button className="x" title="Elimina riga" aria-label="Elimina riga" onClick={() => applica((x) => K.togliMisura(x, i, j))}>×</button>
                   </td>
                 </tr>
+                {f.errori && <tr className="riga-err"><td className="l" colSpan={k != null ? 14 : 8}><div className="misura-err" role="status">{Object.values(f.errori).join("; ")}. La riga non entra nel totale.</div></td></tr>}
+                </React.Fragment>
               );
             })}
           </tbody>
@@ -504,7 +509,7 @@ function EditorVoce({ r, ctx }) {
       <div className="ed-griglia">
         <label>Tariffa<Campo valore={v.tariffa ?? ""} onCambia={(t) => set({ tariffa: t }, "t" + i)} classe="mono" /></label>
         <label>U.M.<Campo valore={v.um ?? ""} lista="dl-um" onCambia={(t) => set({ um: t }, "u" + i)} /></label>
-        {est && <label>Prezzo €<Campo classe="num" valore={v.prezzo == null ? "" : fmt(v.prezzo)} valido={true} onCambia={(t) => set({ prezzo: K.leggiPrezzo(t) ?? null }, "p" + i)} /></label>}
+        {est && <label>Prezzo €<Campo classe="num" valore={v.prezzo == null ? "" : fmt(v.prezzo)} controlla={(t) => !Number.isNaN(K.leggiPrezzo(t))} onCambia={(t) => { const p = K.leggiPrezzo(t) ?? null; if (!Number.isNaN(p)) set({ prezzo: p }, "p" + i); }} /></label>}
         <label>Impresa<Scelta valore={v.impresa} opzioni={ctx.liste.imp} vuoto="— nessuna —" onCambia={(t) => set({ impresa: t })} /></label>
       </div>
       <div className="ed-griglia tre">
@@ -562,7 +567,7 @@ function Voce({ r, ctx }) {
         </span>
         <span className="c-des">
           <span className="des">{r.v.descrizione || <em className="np">senza descrizione</em>}</span>
-          <span className="imp">{r.v.impresa}{nDwg > 0 && <span className="tag-dwg"><IcoDwg /> {nDwg}</span>}{attiva && <span className="tag-att">voce attiva</span>}
+          <span className="imp">{r.v.impresa}{nDwg > 0 && <span className="tag-dwg"><IcoDwg /> {nDwg}</span>}{r.errori > 0 && <span className="tag-err" title="Apri la voce e correggi le misure in rosso: finché non si leggono restano fuori dal totale">{r.errori === 1 ? "1 misura da correggere" : r.errori + " misure da correggere"}</span>}{attiva && <span className="tag-att">voce attiva</span>}
             {ctx.modifica && (
               <button className={"btn-edita" + (ctx.editor.has(r.v.id) ? " on" : "")} aria-pressed={ctx.editor.has(r.v.id)}
                 title="Mostra e modifica tariffa, prezzo, categorie e descrizione"
@@ -762,6 +767,7 @@ function Quadro({ c, rs, salVista, setSalVista, applica, modifica }) {
   const mc = somma((r) => r.cat);
   const cats = [...new Set([...rs.map((r) => r.cat), ...(c.ordine_capitoli ?? [])])].map((n) => mc.get(n) ?? { nome: n, tot: 0, ese: 0 });
   const np = rs.filter((r) => r.v.prezzo == null && r.quantita).length;
+  const errori = rs.reduce((a, r) => a + r.errori, 0);
   const conDwg = rs.filter((r) => (r.v.misure ?? []).some((m) => m.dwg)).length;
   const eseTot = sal ? r2(rs.reduce((a, r) => a + (r.salI[k] ?? 0), 0)) : 0;
   return (
@@ -771,6 +777,7 @@ function Quadro({ c, rs, salVista, setSalVista, applica, modifica }) {
         {sal && <div><span className="lbl">Eseguito al SAL {String(k + 1).padStart(2, "0")}</span><span className="mid">€ {fmt(eseTot)} <small>{tot ? fmt((100 * eseTot) / tot, 1) + "%" : ""}</small></span></div>}
         <div><span className="lbl">Voci</span><span className="mid">{rs.length}</span></div>
         <div><span className="lbl">Voci senza prezzo</span><span className={"mid" + (np ? " warn" : "")}>{np}</span></div>
+        {errori > 0 && <div><span className="lbl">Righe con misure da correggere</span><span className="mid warn">{errori}</span></div>}
         <div><span className="lbl">Voci misurate da disegno</span><span className="mid">{conDwg}</span></div>
       </div>
       <GestioneSal c={c} applica={applica} salVista={salVista} setSalVista={setSalVista} modifica={modifica} />
@@ -863,7 +870,7 @@ function App() {
   const c = s?.c ?? base;
   const sporco = !!s && JSON.stringify(s.c) !== baseJ;
   const ultimo = useRef("");
-  const bozzaRef = useRef(null);
+  const bozzaRef = useRef(null); // bozza da rimettere sopra il documento { per, c }: vale solo per quello, mai per il computo aperto dopo
   const ultimoJ = useRef("");
   useEffect(() => {
     const k = (doc?.id ?? "") + "|" + baseJ.length + "|" + (doc?.aggiornato ?? "");
@@ -874,10 +881,13 @@ function App() {
     const pulito = !s || cur === ultimoJ.current;
     if (nuovoDoc || (pulito && cur !== baseJ)) {
       carica(base);
-      if (bozzaRef.current) { const b = bozzaRef.current; bozzaRef.current = null; applica(() => b); }
+      const b = bozzaRef.current;
+      bozzaRef.current = null;
+      if (b && b.per === doc?.aggiornato) applica(() => b.c);
     }
     ultimoJ.current = baseJ;
-  }, [doc?.id, baseJ]);
+    // «aggiornato» serve quando il documento nuovo ha lo stesso testo di quello aperto (bozza di un computo mai salvato)
+  }, [doc?.id, baseJ, doc?.aggiornato]);
 
   const toast = useCallback((t) => setMsg(t), []);
   useEffect(() => { if (msg) { const t = setTimeout(() => setMsg(""), 4500); return () => clearTimeout(t); } }, [msg]);
@@ -929,8 +939,9 @@ function App() {
     setModelli(b.modelli ?? {});
     setFileNome(b.fileNome ?? null);
     handleRef.current = null; setConto(null);
-    if (b.base && b.base !== b.json) bozzaRef.current = JSON.parse(b.json);
-    setLocale({ id: "locale", nome: b.nome || "Computo", json: b.base ?? b.json, aggiornato: "b" + Date.now() });
+    const aggiornato = "b" + Date.now();
+    bozzaRef.current = b.base && b.base !== b.json ? { per: aggiornato, c: JSON.parse(b.json) } : null;
+    setLocale({ id: "locale", nome: b.nome || "Computo", json: b.base ?? b.json, aggiornato });
   };
   const apriInput = useRef(null);
   const [fileNome, setFileNome] = useState(null);
@@ -1087,6 +1098,7 @@ function App() {
     setAnteprima(tipo);
   };
   const [leggoXls, setLeggoXls] = useState(null);
+  const [daXls, setDaXls] = useState(null); // modifiche fatte in Excel riportate all'apertura { per: documento, modifiche, ignorate, originale }
   const apriComputo = async (file, handle) => {
     if (!file) return;
     if (FILE) { setConto(null); setBozza(null); handleRef.current = /\.json$/i.test(file.name) ? handle ?? null : null; setFileNome(/\.json$/i.test(file.name) ? file.name : null); setAttiva(null); setAperte(new Set()); }
@@ -1096,11 +1108,14 @@ function App() {
       try { v = await (await caricaLib()).leggiExcel(await file.arrayBuffer()); }
       catch (e) { toast("Non riesco a leggere l'Excel: " + (e?.message || e)); return; }
       finally { setLeggoXls(null); }
-      const r = { json: JSON.stringify(v) };
+      const { computo, ...esito } = v;
+      const r = { json: JSON.stringify(computo) };
+      const aggiornato = new Date().toISOString();
+      setDaXls(esito.modifiche.length || esito.ignorate.length ? { ...esito, per: aggiornato } : null);
       ultimo.current = "";
-      setLocale({ id: "locale", nome: v.intestazione?.oggetto || file.name, json: r.json, aggiornato: new Date().toISOString() });
+      setLocale({ id: "locale", nome: computo.intestazione?.oggetto || file.name, json: r.json, aggiornato });
       if (FILE) setModelli({});
-      toast("Aperto " + file.name + " (" + v.voci.length + " voci)" + (FILE ? "" : ": con Salva entra nell'elenco"));
+      toast("Aperto " + file.name + " (" + computo.voci.length + " voci)" + (FILE ? "" : ": con Salva entra nell'elenco"));
       return;
     }
     try {
@@ -1920,6 +1935,16 @@ function App() {
           <span>C'è un lavoro dell'ultima sessione{bozza.fileNome ? " (" + bozza.fileNome + ")" : bozza.nome ? " (" + bozza.nome + ")" : ""} {DESKTOP ? " non salvato." : " rimasto nel browser."}</span>
           <button className="btn pieno" onClick={() => { riprendiBozza(); setHome(false); }}>Riprendi</button>
           <button className="btn" onClick={() => setBozza(null)}>Inizia da vuoto</button>
+        </div>
+      )}
+      {daXls && daXls.per === doc?.aggiornato && !home && (
+        <div className="avviso da-xls" role="status">
+          <div className="da-xls-testo">
+            {daXls.modifiche.length > 0 && <><b>{daXls.modifiche.length === 1 ? "Una modifica fatta in Excel è stata riportata nel computo" : daXls.modifiche.length + " modifiche fatte in Excel sono state riportate nel computo"}</b><ul>{daXls.modifiche.map((x, k) => <li key={k}>{x}</li>)}</ul></>}
+            {daXls.ignorate.length > 0 && <><b className="err">Da controllare, non riportato</b><ul>{daXls.ignorate.map((x, k) => <li key={k}>{x}</li>)}</ul></>}
+          </div>
+          <button className="btn pieno" onClick={() => setDaXls(null)}>Va bene</button>
+          {daXls.modifiche.length > 0 && <button className="btn" onClick={() => { applica(() => K.normalizza(daXls.originale)); setDaXls(null); }}>Ignora le modifiche</button>}
         </div>
       )}
       {pendente && (

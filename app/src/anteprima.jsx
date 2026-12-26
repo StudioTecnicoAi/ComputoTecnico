@@ -152,7 +152,7 @@ function FogliExcel({ c, a, fogli }) {
         </table>
         {M.righe.length > righe.length && <p className="ant-nota">… l'anteprima mostra le prime righe: il file contiene tutto il computo.</p>}
       </div>
-      <p className="ant-nota">Nell'Excel quantità, importi e totali sono formule: se cambi un prezzo o una misura, i totali si aggiornano. Il file si riapre in ComputoTecnico senza perdere nulla.</p>
+      <p className="ant-nota">Nell'Excel quantità, importi e totali sono formule: se cambi un prezzo o una misura, i totali si aggiornano. Quando riapri il file in ComputoTecnico, prezzi, misure e testi cambiati vengono riportati nel computo.</p>
     </div>
   );
 }
@@ -169,6 +169,7 @@ export function Anteprima({ c, applica, chiudi, formatoIniziale = "pdf", scarica
   const [lato, setLato] = useState(() => window.innerWidth > 820);
   const pred = useMemo(() => aspettoPredefinito(), []);
   const a = useMemo(() => aspettoDi(c, pred), [c, pred]);
+  const errori = useMemo(() => modello(c).errori, [c]);
   const cambia = (patch) => applica((x) => {
     const nuovo = unisciAspetto(aspettoDi(x, pred), patch);
     const chiavi = new Set([...Object.keys(x.aspetto ?? {}), ...Object.keys(patch), ...(patch.modello ? ["colore_titoli", "colore_fasce", "colore_righe"] : [])]);
@@ -289,6 +290,12 @@ export function Anteprima({ c, applica, chiudi, formatoIniziale = "pdf", scarica
           </aside>
         )}
         <div className="ant-vista">
+          {errori.length > 0 && (
+            <p className="ant-errore" role="alert">
+              {errori.length === 1 ? "Una riga di misura non si legge e non entra nel totale: " : errori.length + " righe di misura non si leggono e non entrano nel totale: "}
+              {errori.slice(0, 3).map((e) => "voce " + e.n + ", riga " + e.riga + " (" + e.testo + ")").join("; ")}{errori.length > 3 ? "…" : "."} Correggile prima di consegnare il computo.
+            </p>
+          )}
           {errore && <p className="ant-errore">{errore}</p>}
           {formato === "pdf" ? <Pagine pdf={pdf} lib={lib} /> : <FogliExcel c={c} a={a} fogli={fogli} />}
         </div>

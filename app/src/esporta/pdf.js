@@ -72,6 +72,11 @@ export async function generaPdf(c, a, opz = {}) {
   const testa = 12 + (a.intestazione ? Math.min(3, a.intestazione.split("\n").length) * 3 : 0);
   const area = { top: m + testa, bottom: m + 9, left: m, right: m };
   const larg = W - 2 * m;
+  // larghezza di una cella con quel testo, margini interni compresi: gli importi non devono mai andare a capo
+  const ampiezza = (testo, stile, corpo, carattere = T, bordi = 2) => {
+    doc.setFont(carattere, stile); doc.setFontSize(corpo);
+    return doc.getTextWidth(String(testo)) + bordi + 0.4;
+  };
   let primaPagina = 1;
 
   // ---------- copertina ----------
@@ -119,8 +124,30 @@ export async function generaPdf(c, a, opz = {}) {
   if (misure) cols.push(["par", "par.ug.", 11], ["lung", "lung.", 11.5], ["larg", "larg.", 11.5], ["h", "H/peso", 11.5]);
   cols.push(["q", "Quantità", 15]);
   if (M.est) cols.push(["p", "Prezzo €", 14], ["i", "Importo €", 17]);
-  const fisse = cols.reduce((s, x) => s + x[2], 0);
-  cols[2][2] = Math.max(40, larg - fisse);
+  // le colonne dei numeri si allargano quanto serve; se alla descrizione restano meno di 45 mm si riduce il corpo dei numeri
+  const minime = cols.map((x) => x[2]);
+  let kn = 1;
+  const allarga = () => {
+    const w = Object.fromEntries(cols.map((x, k) => [x[0], minime[k]]));
+    const almeno = (k, v) => { if (w[k] != null) w[k] = Math.max(w[k], v); };
+    for (const x of cols.slice(3)) almeno(x[0], ampiezza(x[1], "bold", (fs - 0.5) * kn, TT));
+    for (const r of M.righe) {
+      if (r.tipo === "misura" && misure) {
+        for (const k of ["par", "lung", "larg", "h"]) almeno(k, ampiezza(r.testoDims[k], "normal", (fs - 1) * kn, T, 1.5));
+        almeno("q", ampiezza(num(r.qta), "normal", (fs - 0.8) * kn));
+      } else if (r.tipo === "sommano") {
+        almeno("q", ampiezza(num(r.qta), "bold", fs * kn));
+        almeno("p", ampiezza(num(r.prezzo), "normal", fs * kn));
+        almeno("i", ampiezza(num(r.importo), "bold", fs * kn));
+      }
+    }
+    if (M.est) almeno("i", ampiezza("€ " + num(M.totale), "bold", fs + 0.5) - w.p); // il totale occupa le ultime due colonne
+    return cols.map((x) => w[x[0]]);
+  };
+  let larghezze = allarga();
+  const perDescrizione = () => larg - larghezze.reduce((s, x) => s + x, 0);
+  while (perDescrizione() < 45 && kn > 0.7) { kn -= 0.05; larghezze = allarga(); }
+  cols.forEach((x, k) => { x[2] = k === 2 ? Math.max(40, perDescrizione()) : larghezze[k]; });
   const ci = Object.fromEntries(cols.map((x, k) => [x[0], k]));
   const N = cols.length;
   const columnStyles = Object.fromEntries(cols.map((x, k) => [k, { cellWidth: x[2], halign: k >= 3 ? "right" : "left" }]));
@@ -128,6 +155,7 @@ export async function generaPdf(c, a, opz = {}) {
   let alterna = false;
   const fondoVoce = () => (a.righe_alternate && alterna ? cR : null);
   const cella = (content, styles = {}) => ({ content, styles });
+  const numero = { fontSize: fs * kn, overflow: "visible" };
   const blocchi = [[]];
   for (const r of M.righe) {
     let riga;
@@ -149,22 +177,22 @@ export async function generaPdf(c, a, opz = {}) {
       if (!misure || r.vuota) continue;
       riga = vuote().map((x) => cella(x));
       riga[2] = cella(r.testo ?? "", { textColor: GRIGIO, fontSize: fs - 0.8, cellPadding: { top: 0.5, bottom: 0.5, left: 5, right: 1 } });
-      for (const k of ["par", "lung", "larg", "h"]) riga[ci[k]] = cella(r.testoDims[k], { textColor: GRIGIO, fontSize: fs - 1, overflow: "visible", cellPadding: { top: 0.5, bottom: 0.5, left: 0.5, right: 1 } });
-      riga[ci.q] = cella(r.qta == null ? "" : num(r.qta), { fontSize: fs - 0.8, textColor: r.negativa ? [179, 38, 30] : GRIGIO, cellPadding: { top: 0.5, bottom: 0.5, left: 1, right: 1 } });
+      for (const k of ["par", "lung", "larg", "h"]) riga[ci[k]] = cella(r.testoDims[k], { textColor: GRIGIO, fontSize: (fs - 1) * kn, overflow: "visible", cellPadding: { top: 0.5, bottom: 0.5, left: 0.5, right: 1 } });
+      riga[ci.q] = cella(r.qta == null ? "" : num(r.qta), { fontSize: (fs - 0.8) * kn, overflow: "visible", textColor: r.negativa ? [179, 38, 30] : GRIGIO, cellPadding: { top: 0.5, bottom: 0.5, left: 1, right: 1 } });
     } else if (r.tipo === "sommano") {
       riga = vuote().map((x) => cella(x));
       riga[2] = cella("SOMMANO " + r.um, { halign: "right", fontStyle: "bold", fontSize: fs - 0.5 });
-      riga[ci.q] = cella(num(r.qta), { fontStyle: "bold", lineWidth: { top: 0.2 }, lineColor: GRIGIO });
+      riga[ci.q] = cella(num(r.qta), { ...numero, fontStyle: "bold", lineWidth: { top: 0.2 }, lineColor: GRIGIO });
       if (M.est) {
-        riga[ci.p] = cella(r.np ? "n.p." : num(r.prezzo), { textColor: r.np ? [179, 38, 30] : NERO });
-        riga[ci.i] = cella(r.importo == null ? "" : num(r.importo), { fontStyle: "bold" });
+        riga[ci.p] = cella(r.np ? "n.p." : num(r.prezzo), { ...numero, textColor: r.np ? [179, 38, 30] : NERO });
+        riga[ci.i] = cella(r.importo == null ? "" : num(r.importo), { ...numero, fontStyle: "bold" });
       }
     } else if (r.tipo === "totcat" || r.tipo === "totsup") {
       if (!M.est) continue;
       const sup = r.tipo === "totsup";
       riga = [
-        { content: r.testo, colSpan: N - 1, styles: { halign: "right", font: TT, fontStyle: "bold", textColor: cT, fillColor: sup ? cR : null, lineWidth: { top: 0.35 }, lineColor: cF } },
-        cella(num(r.importo), { fontStyle: "bold", textColor: cT, fillColor: sup ? cR : null, lineWidth: { top: 0.35 }, lineColor: cF }),
+        { content: r.testo, colSpan: N - 2, styles: { halign: "right", font: TT, fontStyle: "bold", textColor: cT, fillColor: sup ? cR : null, lineWidth: { top: 0.35 }, lineColor: cF } },
+        { content: num(r.importo), colSpan: 2, styles: { halign: "right", overflow: "visible", fontStyle: "bold", textColor: cT, fillColor: sup ? cR : null, lineWidth: { top: 0.35 }, lineColor: cF } },
       ];
     }
     if (!riga) continue;
@@ -175,11 +203,11 @@ export async function generaPdf(c, a, opz = {}) {
     blocchi.at(-1).push(riga);
   }
   if (M.est) blocchi.at(-1).push([
-    { content: "TOTALE " + (M.titoloLavori || "LAVORI"), colSpan: N - 1, styles: { halign: "right", font: TT, fontStyle: "bold", fontSize: fs + 1.5, textColor: [255, 255, 255], fillColor: cT } },
-    { content: "€ " + num(M.totale), styles: { fontStyle: "bold", fontSize: fs + 0.5, textColor: [255, 255, 255], fillColor: cT, halign: "right" } },
+    { content: "TOTALE " + (M.titoloLavori || "LAVORI"), colSpan: N - 2, styles: { halign: "right", font: TT, fontStyle: "bold", fontSize: fs + 1.5, textColor: [255, 255, 255], fillColor: cT } },
+    { content: "€ " + num(M.totale), colSpan: 2, styles: { overflow: "visible", fontStyle: "bold", fontSize: fs + 0.5, textColor: [255, 255, 255], fillColor: cT, halign: "right" } },
   ]);
 
-  const testaTab = [cols.map((x, k) => ({ content: x[1], styles: { halign: k >= 3 ? "right" : "left" } }))];
+  const testaTab = [cols.map((x, k) => ({ content: x[1], styles: { halign: k >= 3 ? "right" : "left", ...(k >= 3 ? { fontSize: (fs - 0.5) * kn } : {}) } }))];
   const base = {
     theme: "plain", margin: area, showHead: "everyPage", rowPageBreak: "avoid",
     styles: { font: T, fontSize: fs, cellPadding: { top: 1, bottom: 1, left: 1, right: 1 }, textColor: NERO, overflow: "linebreak", valign: "top" },
@@ -202,6 +230,7 @@ export async function generaPdf(c, a, opz = {}) {
   });
 
   // ---------- riepiloghi ----------
+  const colonnaImporti = (minima, valori) => Math.max(minima, ...valori.map((x) => Math.max(ampiezza(num(x), "bold", fs), ampiezza(num(x), "bold", fs, TT))));
   const tabRiep = (righe, totale, titCol = "Descrizione") => {
     autoTable(doc, {
       ...base, startY: y, showHead: "everyPage",
@@ -209,7 +238,7 @@ export async function generaPdf(c, a, opz = {}) {
       body: righe.map((r) => [cella(r.codice ?? "", { textColor: cF }), r.testo, cella(M.est ? num(r.importo) : "", { halign: "right" }), cella(M.est && totale ? num((100 * r.importo) / totale, 2) + " %" : "", { halign: "right", textColor: GRIGIO })]),
       foot: M.est ? [[{ content: "TOTALE", colSpan: 2, styles: { halign: "right" } }, { content: num(totale), styles: { halign: "right" } }, { content: "100,00 %", styles: { halign: "right" } }]] : undefined,
       footStyles: { font: TT, fontStyle: "bold", textColor: cT, lineWidth: { top: 0.4 }, lineColor: cF },
-      columnStyles: { 0: { cellWidth: 14 }, 2: { cellWidth: 32 }, 3: { cellWidth: 24 } },
+      columnStyles: { 0: { cellWidth: 14 }, 2: { cellWidth: colonnaImporti(32, [totale, ...righe.map((r) => r.importo)]) }, 3: { cellWidth: 24 } },
       alternateRowStyles: a.righe_alternate ? { fillColor: cR } : undefined,
     });
     y = doc.lastAutoTable.finalY + 8;
@@ -250,7 +279,7 @@ export async function generaPdf(c, a, opz = {}) {
         body: righeSal(rr, chiave),
         foot: [[{ content: "TOTALE", colSpan: 2, styles: { halign: "right" } }, { content: num(tc), styles: { halign: "right" } }, { content: num(te), styles: { halign: "right" } }, { content: tc ? num((100 * te) / tc, 1) + " %" : "", styles: { halign: "right" } }]],
         footStyles: { font: TT, fontStyle: "bold", textColor: cT, lineWidth: { top: 0.4 }, lineColor: cF },
-        columnStyles: { 0: { cellWidth: 14 }, 2: { cellWidth: 28 }, 3: { cellWidth: 28 }, 4: { cellWidth: 18 } },
+        columnStyles: { 0: { cellWidth: 14 }, 2: { cellWidth: colonnaImporti(28, [tc, ...rr.map((r) => r.importo)]) }, 3: { cellWidth: colonnaImporti(28, [te, ...rr.map((r) => r.eseguito)]) }, 4: { cellWidth: 18 } },
       });
       y = doc.lastAutoTable.finalY + 8;
     };
@@ -260,7 +289,7 @@ export async function generaPdf(c, a, opz = {}) {
     autoTable(doc, {
       ...base, startY: y, showHead: false,
       body: [["Lavori eseguiti a tutto il presente SAL", num(s.eseguito)], ["A dedurre lavori dei SAL precedenti", num(s.precedente)], ["Importo del presente SAL", num(Math.round((s.eseguito - s.precedente) * 100) / 100)]],
-      columnStyles: { 0: { halign: "right" }, 1: { cellWidth: 34, halign: "right", fontStyle: "bold" } },
+      columnStyles: { 0: { halign: "right" }, 1: { cellWidth: colonnaImporti(34, [s.eseguito, s.precedente]), halign: "right", fontStyle: "bold" } },
       didParseCell: (d) => { if (d.row.index === 2) { d.cell.styles.fillColor = cR; d.cell.styles.textColor = cT; d.cell.styles.fontStyle = "bold"; d.cell.styles.font = TT; } },
     });
   }

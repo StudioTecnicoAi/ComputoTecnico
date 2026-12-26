@@ -23,7 +23,7 @@ function prepara(d) {
   const figli = new Map();
   const padre = (cod) => { const i = cod.lastIndexOf("."); return i < 0 ? "" : cod.slice(0, i); };
   const aggiungi = (p, x) => { let a = figli.get(p); if (!a) figli.set(p, (a = [])); a.push(x); };
-  for (const [cod] of d.nodi) aggiungi(nodi.has(padre(cod)) ? padre(cod) : "", { n: cod });
+  for (const [cod, , sopra] of d.nodi) { const p = sopra ?? padre(cod); aggiungi(nodi.has(p) ? p : "", { n: cod }); }
   const voci = d.voci.map((v, i) => ({ i, codice: v[0], breve: v[1], padre: v[2], um: v[3], prezzo: v[4], tipo: v[5], capitolo: v[6], sg: v[7], est: v[8] || "" }));
   for (const v of voci) aggiungi(nodi.has(v.padre) ? v.padre : padre(v.codice), { v: v.i });
   // testo per la ricerca: codice, breve, titolo del padre, capitolo; il testo lungo del padre si cerca a parte
@@ -42,13 +42,16 @@ export async function completaVoce(p, v) {
 export function descrizioneCompleta(p, v) {
   if (v.est) return v.est.trim();
   const [tit, testo] = p.testi[v.padre] ?? ["", ""];
-  const titolo = tit || p.nodi.get(v.padre) || "";
+  // i capitoli dei prezzari importati servono solo all'elenco; «VOCI» era il capitolo di comodo delle importazioni fino alla 0.1.12
+  const nodo = p.nodi.get(v.padre) || "";
+  const soloElenco = p.capitoli?.includes(v.padre) || (nodo === "VOCI" && /^C\d{3}$/.test(v.padre));
+  const titolo = tit || (soloElenco ? "" : nodo);
   const parti = [];
   const nt = norm(testo);
   if (titolo && !nt.startsWith(norm(titolo).slice(0, 25))) parti.push(titolo);
   if (testo) parti.push(testo);
   const tutto = norm(parti.join(" "));
-  if (v.breve && !tutto.includes(norm(v.breve))) parti.push("– " + v.breve);
+  if (v.breve && !tutto.includes(norm(v.breve))) parti.push((parti.length ? "– " : "") + v.breve);
   return parti.join("\n").replace(/[ \t]+/g, " ").trim() || v.breve;
 }
 export function cerca(p, q, { tipo, max = 150 } = {}) {
