@@ -787,6 +787,7 @@ button.link{color:var(--verde);text-decoration:underline;text-underline-offset:3
 .intro .riga-bottoni .btn{min-height:44px}
 .intro .riga-bottoni .link{min-height:44px;padding:0 6px}
 .intro-evidenzia{outline:3px solid var(--acc)!important;outline-offset:-3px;border-radius:6px;transition:outline-color .3s}
+.home-testa.intro-evidenzia{outline-offset:6px}
 .home-tag{display:inline-block;margin-left:8px;padding:1px 7px;border-radius:9px;background:var(--acc-tenue);color:var(--acc-ink);font-size:11px;font-weight:600;vertical-align:1px}
 @media (max-width:640px){.intro{right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));left:12px;width:auto;padding:14px 16px;max-height:62vh}.intro h2{font-size:1.15rem}.intro p{font-size:.93rem;line-height:1.45}.intro-punti{margin:6px 0}}
 @media (prefers-reduced-motion:reduce){.intro-evidenzia{transition:none}}

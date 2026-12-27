@@ -33,7 +33,7 @@ La stessa guida è dentro il programma (tasto «Guida» o F1) e su studiotecnico
 
 ComputoTecnico serve a fare **computi metrici estimativi**, prendendo le misure direttamente dai **disegni DWG e DXF**, con i **prezzari** che scegli tu e, se vuoi, con l'aiuto della **tua AI** (Claude o un'altra app compatibile).
 
-Senza account è **gratuito**, con fino a **5 computi salvati** su questo computer. Con l'abbonamento (4,99 € al mese) i computi sono illimitati e sincronizzati con l'account, e hai i **prezzari regionali** già pronti, l'assistenza e le novità in anteprima.
+Senza account è **gratuito**, con fino a **5 computi salvati** su questo computer. Con l'abbonamento (piani e prezzi su studiotecnico.ai/prezzi) i computi sono illimitati e sincronizzati con l'account, e hai i **prezzari regionali** già pronti, l'assistenza e le novità in anteprima.
 
 Tutto resta sul tuo computer: computi, disegni e prezzari non vengono inviati a nessuno. L'unica eccezione è se scegli di collegare il tuo account online (capitolo «Il tuo account online»).
 
@@ -78,6 +78,8 @@ chmod +x ComputoTecnico-*.AppImage
 
 ComputoTecnico controlla da solo, una volta al giorno all'avvio, se c'è una versione nuova e te la propone: la scarica e la installa quando confermi, dopo aver chiuso il computo aperto (prima ti chiede se salvarlo). Per controllare subito: «Verifica aggiornamenti» in fondo a «I miei computi», accanto al numero di versione, oppure menu Aiuto › «Verifica aggiornamenti…». Non serve disinstallare la versione precedente.
 
+Dopo un aggiornamento il riquadro **Novità** dice che cosa è cambiato, una volta sola. Lo riapri dalla guida del programma, in alto, con **«Novità»**.
+
 ---
 
 <a id="primo-computo"></a>
@@ -96,6 +98,8 @@ All'avvio ComputoTecnico mostra **«I miei computi»**: l'elenco dei computi che
 Se il programma si chiude prima del salvataggio, alla riapertura ti propone di **«Riprendi»** il lavoro non salvato.
 
 In alto scegli cosa vedere: «Computo», «Computo + disegno/prezzario» (affiancati) o «Disegno/prezzario».
+
+Al primo avvio, se non hai ancora computi, un'introduzione in 5 passaggi mostra le funzioni principali su un computo di esempio con dati inventati. Nel programma l'esempio non si salva finché non premi «Salva»; online è un computo dell'account, da togliere alla fine o quando vuoi. La rivedi in fondo a «I miei computi» con **«Rivedi l'introduzione»**.
 
 ---
 

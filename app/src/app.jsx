@@ -15,9 +15,12 @@ import { aPezzi } from "./importa.js";
 import { installaOnline, statoAbbonamento, elencoRegionali, datiRegionale, sonoAdmin, pubblicaRegionale, ritiraRegionale } from "./online.js";
 import { PannelloPrezzario, PREZZARI } from "./prezzario.jsx";
 import { FinestraStaccata } from "./finestraStaccata.jsx";
-import { Introduzione, computoDiEsempio, eEsempio, NOME_ESEMPIO, PIANTA_ESEMPIO } from "./introduzione.jsx";
+import { Introduzione, PASSI, computoDiEsempio, eEsempio, NOME_ESEMPIO, PIANTA_ESEMPIO } from "./introduzione.jsx";
 import TastoSuggerimenti from "./suggerimenti/TastoSuggerimenti.jsx";
 import TastoGuida from "./guida/TastoGuida.jsx";
+import Novita from "./novita/Novita.jsx";
+import { segnaVista } from "./novita/novita.js";
+import NOVITA from "./novita.js";
 import GUIDA_TUTTA from "./guida.js";
 
 // da dove arrivano i dati dei prezzari: file pubblicati accanto alla pagina, archivio personale (prezzari privati) o file locale
@@ -932,6 +935,7 @@ function App() {
   const ricordaConto = (k) => { contoRef.current = k; setConto(k); };
   const [conflitto, setConflitto] = useState(false); // salvataggio automatico in pausa (modificato altrove)
   const [bozza, setBozza] = useState(null);
+  const inIntro = useRef(false); // introduzione in corso nel programma: il computo di esempio non diventa la bozza da riprendere
   const riprendiBozza = () => {
     const b = bozza;
     setBozza(null);
@@ -974,7 +978,7 @@ function App() {
     return () => { vivo = false; };
   }, []);
   useEffect(() => {
-    if (!FILE || !c || (bozza && !sporco)) return;
+    if (!FILE || !c || (bozza && !sporco) || inIntro.current) return;
     const t = setTimeout(() => LOC.bozzaScrivi({ json: JSON.stringify(c), base: doc?.json, nome: doc?.nome, fileNome, modelli: modelliUsati(c) }), 1200);
     return () => clearTimeout(t);
   }, [c, modelli, fileNome, doc?.json]);
@@ -1130,6 +1134,12 @@ function App() {
       toast("Aperto " + file.name + (FILE ? "" : ": con Salva entra nell'elenco"));
       if (FILE) registraFile(handleRef.current, v);
     } catch { toast("Il file non è un computo JSON valido (manca l'elenco «voci»)."); }
+  };
+  // mette a schermo un computo che non sta in nessun file né nell'account (introduzione del programma); la bozza resta da riprendere
+  const apriSenzaFile = (x) => {
+    ultimo.current = "";
+    setConto(null); setConflitto(false); handleRef.current = null; setFileNome(null); setModelli({}); setAttiva(null); setAperte(new Set());
+    setLocale({ id: "locale", nome: x.intestazione?.oggetto || "Nuovo computo", json: JSON.stringify(x), aggiornato: new Date().toISOString() });
   };
   const nuovoComputo = (iniziale = VUOTO()) => {
     ultimo.current = "";
@@ -1800,7 +1810,7 @@ function App() {
   const lavoro = leggoXls || dwgStato;
   const daSalvare = FILE ? sporco || !fileNome : sporco || doc?.id === "locale";
   // il programma desktop lo legge prima di chiudersi (avviso per le modifiche non salvate)
-  if (DESKTOP) window.__ctDaSalvare = !home && !!c && sporco;
+  if (DESKTOP) window.__ctDaSalvare = !home && !!c && sporco && !inIntro.current;
   // salvataggio automatico: online sui computi già in archivio, in locale sul file già salvato una volta
   const puoAuto = FILE ? (!!handleRef.current || (!!conto && !conflitto)) : !!doc && doc.id !== "locale" && !!dbRef.current;
   useEffect(() => {
@@ -1809,15 +1819,17 @@ function App() {
     return () => clearTimeout(t);
   }, [c, sporco, salvo, puoAuto, pendente]);
 
-  // ---- online: introduzione guidata con un computo di esempio (primo accesso con l'archivio vuoto, o «Rivedi l'introduzione»)
+  // ---- introduzione guidata con un computo di esempio (primo avvio senza computi, o «Rivedi l'introduzione»)
   const [intro, setIntro] = useState(null);
   const vistaPrima = useRef(null);
   const piantaAperta = useRef(false);
-  const chiaveIntro = () => "ct-intro-" + (archivioPriv.uid || "");
+  const chiaveIntro = () => "ct-intro-" + (DESKTOP ? "programma" : archivioPriv.uid || "");
+  const esempioAperto = useRef(false); // programma: il computo di esempio è quello a schermo
   const idEsempio = () => lista.find((d) => eEsempio(d.json))?.id;
   async function avviaIntroduzione() {
     ls.set(chiaveIntro(), "fatta"); // una volta sola: chi la salta o toglie l'esempio non la rivede da sé
-    if (!idEsempio()) {
+    if (DESKTOP) { inIntro.current = true; esempioAperto.current = false; }
+    else if (!idEsempio()) {
       const x = computoDiEsempio();
       try {
         await dbRef.current.col.add({ nome: NOME_ESEMPIO, json: JSON.stringify(x), totale: K.totale(K.calcola(K.normalizza(x))), aggiornato: new Date().toISOString(), codice_pratica: "" });
@@ -1827,14 +1839,25 @@ function App() {
     setStaccato(false); setHome(true); setIntro(0);
   }
   useEffect(() => {
-    if (ONLINE && stato === "ok" && !lista.length && intro == null && !ls.get(chiaveIntro())) avviaIntroduzione();
-  }, [stato, lista.length]);
+    if (intro != null) return;
+    const primo = ONLINE ? stato === "ok" && !lista.length
+      // programma: nessun computo sul computer, nell'account o rimasto da salvare (account.stato «carico»: ancora non si sa)
+      : DESKTOP && home && !!locale && !bozza && recenti?.length === 0 && account.stato !== "carico" && !account.computi?.length;
+    if (!primo || ls.get(chiaveIntro())) return;
+    segnaVista("ComputoTecnico", VERSIONE); // a chi comincia ora le novità non servono
+    avviaIntroduzione();
+  }, [stato, lista.length, recenti, account.stato, !!locale]);
   // apre la parte del programma che il passaggio spiega
   const preparaIntro = (p) => {
     const stretto = matchMedia("(max-width:820px)").matches;
     if (p.dove === "home") { setHome(true); return; }
-    const id = idEsempio();
-    if (id && (home || doc?.id !== id)) { if (doc?.id !== id) scegli(id); setHome(false); }
+    if (DESKTOP) {
+      if (!esempioAperto.current) { esempioAperto.current = true; const { esempio, ...x } = computoDiEsempio(); apriSenzaFile(x); }
+      setHome(false);
+    } else {
+      const id = idEsempio();
+      if (id && (home || doc?.id !== id)) { if (doc?.id !== id) scegli(id); setHome(false); }
+    }
     setTab("computo");
     if (p.dove === "computo") { setVista(stretto ? "computo" : "entrambi"); return; }
     setVista(stretto ? "disegno" : "entrambi");
@@ -1851,6 +1874,15 @@ function App() {
   async function fineIntroduzione(togli) {
     setIntro(null);
     if (vistaPrima.current) setVista(vistaPrima.current);
+    if (DESKTOP) {
+      inIntro.current = false;
+      // «Salta» a metà: l'esempio si toglie, perché nel programma non è salvato da nessuna parte
+      if (!togli && intro === PASSI.length - 1) { toast("Il computo di esempio è aperto ma non salvato: con «Salva» lo tieni, con «Chiudi» torni a «I miei computi»."); return; }
+      if (esempioAperto.current) apriSenzaFile(VUOTO());
+      setHome(true);
+      if (togli) toast("Computo di esempio tolto. Crea il tuo con «Nuovo computo».");
+      return;
+    }
     if (!togli) { toast("Il computo di esempio resta: lo togli quando vuoi da «I miei computi» con «Elimina»."); return; }
     const id = idEsempio();
     setHome(true);
@@ -1909,7 +1941,7 @@ function App() {
           </>
         )}
         <span className="spazio" />
-        <TastoGuida className="btn" guida={GUIDA} />
+        <TastoGuida className="btn" guida={GUIDA} novita={CON_HOME} />
         <TastoSuggerimenti className="btn" app="ComputoTecnico" versione={VERSIONE} piattaforma={ONLINE ? "online" : "desktop"}
           email={DESKTOP && account.stato === "ok" ? account.utente?.email : undefined} token={tokenOnline()} />
         {DESKTOP && window.ctDesktop?.account && account.stato === "ok" && (
@@ -1930,7 +1962,7 @@ function App() {
       </header>
 
       {agg && <BarraAggiornamento a={agg} chiudi={() => setAgg(null)} />}
-      {FILE && bozza && (
+      {FILE && bozza && intro == null && (
         <div className="avviso bozza">
           <span>C'è un lavoro dell'ultima sessione{bozza.fileNome ? " (" + bozza.fileNome + ")" : bozza.nome ? " (" + bozza.nome + ")" : ""} {DESKTOP ? " non salvato." : " rimasto nel browser."}</span>
           <button className="btn pieno" onClick={() => { riprendiBozza(); setHome(false); }}>Riprendi</button>
@@ -1961,7 +1993,7 @@ function App() {
           <div className="modale limite-free" role="dialog" aria-label="Limite del piano gratuito" onClick={(e) => e.stopPropagation()}>
             <h2>Hai già {LIMITE_FREE} computi salvati</h2>
             <p>Il piano gratuito permette fino a {LIMITE_FREE} computi salvati su questo computer. Puoi continuare a lavorare su quelli che hai, oppure eliminare da «I miei computi» quelli che non ti servono più.</p>
-            <p>Con l'abbonamento (4,99 € al mese) i computi sono illimitati e sincronizzati con l'account, e hai i prezzari regionali già pronti, l'assistenza e le novità in anteprima.</p>
+            <p>Con l'abbonamento (piani e prezzi su studiotecnico.ai/prezzi) i computi sono illimitati e sincronizzati con l'account, e hai i prezzari regionali già pronti, l'assistenza e le novità in anteprima.</p>
             <div className="modale-azioni">
               <a className="btn pieno" href="https://app.studiotecnico.ai/account" target="_blank" rel="noreferrer">Scopri l'abbonamento</a>
               {DESKTOP && window.ctDesktop?.account && account.stato === "no" && <button className="btn" onClick={() => { setLimiteFree(false); accediAccount(); }}>Ho già un account: accedi</button>}
@@ -1976,7 +2008,7 @@ function App() {
           caricamento={DESKTOP ? recenti === null : stato === "attesa"}
           desktop={DESKTOP}
           azioni={azioniHome}
-          intro={ONLINE && stato === "ok" && intro == null ? avviaIntroduzione : null}
+          intro={(DESKTOP || (ONLINE && stato === "ok")) && intro == null ? avviaIntroduzione : null}
           piano={DESKTOP && !abbonato() && recenti ? { usati: recenti.filter((x) => x.esiste).length, max: LIMITE_FREE } : null}
           account={DESKTOP && window.ctDesktop?.account ? { ...account, voci: vociConto, accedi: accediAccount, esci: esciAccount, aggiorna: aggiornaAccount, azioni: azioniConto } : null}
           nuovo={() => { nuovoComputo(); setHome(false); }}
@@ -2126,7 +2158,9 @@ function App() {
       </div>
       )}
       {ONLINE && <AvvisoAbbonamento />}
-      {intro != null && <Introduzione passo={intro} vai={setIntro} fine={fineIntroduzione} prepara={preparaIntro} />}
+      {intro != null && <Introduzione passo={intro} vai={setIntro} fine={fineIntroduzione} prepara={preparaIntro} desktop={DESKTOP} />}
+      {CON_HOME && <Novita app="ComputoTecnico" versione={VERSIONE} novita={NOVITA} piattaforma={ONLINE ? "online" : "desktop"}
+        pronto={home && intro == null && !bozza && (DESKTOP ? recenti !== null && account.stato !== "carico" : stato === "ok")} />}
       {!FILE && !ONLINE && c && <Assistente c={c} voceAttiva={voceAttiva} getC={getC} setC={setC} docId={doc?.id} sorgente={sorgentePrezzari} prezzari={prezzari} />}
       {drag?.x != null && <div className="fantasma" style={{ left: drag.x + 12, top: drag.y + 8 }}>{drag.etichetta}</div>}
       {collega && <CollegaAI chiudi={() => setCollega(false)} toast={toast} />}

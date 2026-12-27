@@ -6,8 +6,8 @@
 
 export default {
   app: "ComputoTecnico",
-  versione: "0.1.13",
-  aggiornata: "2026-12-26",
+  versione: "0.1.14",
+  aggiornata: "2026-12-27",
   sito: "https://studiotecnico.ai/guide/computotecnico",
   introduzione:
     "Come si fa un computo metrico estimativo con ComputoTecnico: voci e righe di misura, misure prese dal DWG o DXF, prezzari, SAL, stampa in PDF ed Excel e collegamento alla tua AI.",
@@ -18,7 +18,7 @@ export default {
       riassunto: "Computi metrici estimativi con le misure prese dai disegni DWG e DXF.",
       blocchi: [
         "ComputoTecnico serve a fare **computi metrici estimativi**, prendendo le misure direttamente dai **disegni DWG e DXF**, con i **prezzari** che scegli tu e, se vuoi, con l'aiuto della **tua AI** (Claude o un'altra app compatibile).",
-        "Senza account è **gratuito**, con fino a **5 computi salvati** su questo computer. Con l'abbonamento (4,99 € al mese) i computi sono illimitati e sincronizzati con l'account, e hai i **prezzari regionali** già pronti, l'assistenza e le novità in anteprima.",
+        "Senza account è **gratuito**, con fino a **5 computi salvati** su questo computer. Con l'abbonamento (piani e prezzi su studiotecnico.ai/prezzi) i computi sono illimitati e sincronizzati con l'account, e hai i **prezzari regionali** già pronti, l'assistenza e le novità in anteprima.",
         "Tutto resta sul tuo computer: computi, disegni e prezzari non vengono inviati a nessuno. L'unica eccezione è se scegli di collegare il tuo account online (capitolo «Il tuo account online»).",
         { immagine: "computo-sal", alt: "Un computo aperto in ComputoTecnico, con le voci, le righe di misura e un SAL" },
       ],
@@ -53,6 +53,7 @@ export default {
         { codice: "chmod +x ComputoTecnico-*.AppImage" },
         { h: "Aggiornamenti" },
         "ComputoTecnico controlla da solo, una volta al giorno all'avvio, se c'è una versione nuova e te la propone: la scarica e la installa quando confermi, dopo aver chiuso il computo aperto (prima ti chiede se salvarlo). Per controllare subito: «Verifica aggiornamenti» in fondo a «I miei computi», accanto al numero di versione, oppure menu Aiuto › «Verifica aggiornamenti…». Non serve disinstallare la versione precedente.",
+        "Dopo un aggiornamento il riquadro **Novità** dice che cosa è cambiato, una volta sola. Lo riapri dalla guida del programma, in alto, con **«Novità»**.",
       ],
     },
     {
@@ -71,6 +72,7 @@ export default {
         },
         "Se il programma si chiude prima del salvataggio, alla riapertura ti propone di **«Riprendi»** il lavoro non salvato.",
         "In alto scegli cosa vedere: «Computo», «Computo + disegno/prezzario» (affiancati) o «Disegno/prezzario».",
+        "Al primo avvio, se non hai ancora computi, un'introduzione in 5 passaggi mostra le funzioni principali su un computo di esempio con dati inventati. Nel programma l'esempio non si salva finché non premi «Salva»; online è un computo dell'account, da togliere alla fine o quando vuoi. La rivedi in fondo a «I miei computi» con **«Rivedi l'introduzione»**.",
       ],
     },
     {

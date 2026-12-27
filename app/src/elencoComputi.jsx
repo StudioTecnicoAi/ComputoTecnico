@@ -56,7 +56,7 @@ function Righe({ voci, azioni, desktop, conto, lavoro, esegui, menu, setMenu }) 
 /**
  * voci: [{ chiave, titolo, codice, totale, quando, nota?, mancante? }]
  * azioni: { apri(v), json(v), excel(v), elimina(v), mostra?(v), copiaNelConto?(v) }
- * intro (solo online): avvia l'introduzione guidata con il computo di esempio
+ * intro: avvia l'introduzione guidata con il computo di esempio
  * account (solo desktop): { stato: "no"|"carico"|"ok"|"errore", utente, attivo, voci, errore, inAccesso, accedi(), esci(), aggiorna(), azioni }
  */
 export function ElencoComputi({ voci, caricamento, desktop, azioni, nuovo, importa, avviso, account, piano, intro }) {
