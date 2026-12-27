@@ -24,13 +24,14 @@ test("le immagini della guida esistono in docs/immagini", () => {
 
 // i nomi tra « » sono pulsanti e scritte dell'interfaccia: se ne cambi uno nell'app, cambialo anche nella guida
 const NON_PULSANTI = new Set([
+  "Novità", // in alto nella guida (guida/TastoGuida.jsx)
   "Windows ha protetto il PC", "Chip", "Processore", "è danneggiata", "massetto sabbia cemento", "· regionale",
   "Quadro Economico", "mcpServers", "Provo con il lettore di riserva…", "nel programma sul computer", "ComputoTecnico",
   "DWG ⚠", "Collega il programma", // pagina dell'app online
   "Nota per l'AI su questi elementi", "… su questo elemento", // composti nel codice (disegno.jsx)
 ]);
 const TITOLI = new Set(GUIDA.capitoli.map((c) => c.titolo));
-const sorgenti = (dir) => readdirSync(dir, { recursive: true }).filter((f) => /\.(jsx?|cjs)$/.test(f) && !/guida/.test(f)).map((f) => readFileSync(new URL(f, dir), "utf8")).join("\n");
+const sorgenti = (dir) => readdirSync(dir, { recursive: true }).filter((f) => /\.(jsx?|cjs)$/.test(f) && !/guida|novita/.test(f)).map((f) => readFileSync(new URL(f, dir), "utf8")).join("\n");
 test("i pulsanti citati nella guida esistono nell'interfaccia", () => {
   const tutto = sorgenti(new URL("../app/src/", import.meta.url)) + sorgenti(new URL("../desktop/", import.meta.url));
   const mancanti = [];

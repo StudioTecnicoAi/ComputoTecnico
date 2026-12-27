@@ -1,7 +1,8 @@
-// Introduzione guidata del primo accesso a ComputoTecnico online (richiesta di Francesco, 22/12/2026,
+// Introduzione guidata del primo avvio di ComputoTecnico, online e nel programma (richiesta di Francesco, 22 e 27/12/2026,
 // sul modello di TecnicoCSE): un computo di esempio con dati inventati e 5 passaggi sulle funzioni chiave.
 // Ogni passaggio apre la parte giusta del programma, evidenzia un riquadro e lo spiega in poche righe.
-// Alla fine si toglie il computo di esempio o lo si tiene per provare.
+// Alla fine si toglie il computo di esempio o lo si tiene per provare. Online l'esempio è un computo dell'account;
+// nel programma è un computo aperto e non salvato: sul disco non si scrive niente.
 import { useEffect, useRef, useState } from "react";
 import ESEMPIO from "../../docs/esempio/appartamento-rossi.computo.json";
 
@@ -23,16 +24,19 @@ export const PASSI = [
   {
     dove: "home", cerca: ".home-voce.esempio",
     titolo: "I tuoi computi in una pagina",
+    desktop: { cerca: ".home-testa", testo: "Qui ritrovi i computi che apri o salvi: i file restano nelle tue cartelle. «Nuovo computo» ne comincia uno, «Apri un file…» ne apre uno che hai già. Nel passaggio dopo apriamo un computo di esempio, con dati inventati." },
     testo: "Qui trovi i computi salvati nel tuo account, con committente, totale e data. Questo è un computo di esempio con dati inventati: nel passaggio dopo lo apriamo.",
   },
   {
     dove: "computo", cerca: ".tabella",
     titolo: "Voci, misure e totale",
+    desktop: { testo: "Le voci sono divise per capitoli. Clicca una voce per aprire le sue misure: lunghezza, larghezza, altezza e numero, e il totale si aggiorna mentre scrivi. «Salva» crea il file del computo; da lì in poi si salva da solo." },
     testo: "Le voci sono divise per capitoli. Clicca una voce per aprire le sue misure: lunghezza, larghezza, altezza e numero, e il totale si aggiorna mentre scrivi. Il salvataggio è automatico.",
   },
   {
     dove: "prezzario", cerca: ".col-disegno",
     titolo: "Le voci dal prezzario",
+    desktop: { testo: "Importa il tuo prezzario da Excel, CSV o XML DEI, cerca per parole (per esempio «massetto») e trascina la voce nel capitolo che vuoi, con tariffa, descrizione e prezzo. Con l'abbonamento trovi già pronti i prezzari regionali." },
     testo: "Scegli il prezzario, cerchi per parole (per esempio «massetto») e aggiungi la voce al computo con tariffa, descrizione e prezzo. Dal computer puoi anche trascinarla nel capitolo che vuoi.",
   },
   {
@@ -47,12 +51,15 @@ export const PASSI = [
   },
 ];
 
+/** I passaggi con i testi del programma per computer o della versione online. */
+export const passiPer = (desktop) => PASSI.map(({ desktop: d, ...p }) => (desktop && d ? { ...p, ...d } : p));
+
 /**
  * Riquadro dei passaggi. passo: indice; vai(n): cambia passaggio; fine(togli): chiude l'introduzione
  * (togli = true per togliere il computo di esempio). prepara(passo): apre la parte del programma del passaggio.
  */
-export function Introduzione({ passo, vai, fine, prepara }) {
-  const p = PASSI[passo];
+export function Introduzione({ passo, vai, fine, prepara, desktop }) {
+  const p = passiPer(desktop)[passo];
   const [trovato, setTrovato] = useState(true);
   const riquadro = useRef(null), avanti = useRef(null);
   const ultimo = passo === PASSI.length - 1;
@@ -93,7 +100,7 @@ export function Introduzione({ passo, vai, fine, prepara }) {
       {!trovato && <p className="aiuto">(Il riquadro non è su questa pagina: vai avanti.)</p>}
       <div className="intro-punti" aria-hidden="true">{PASSI.map((_, k) => <i key={k} className={k === passo ? "attivo" : ""} />)}</div>
       {ultimo ? <>
-        <p><b>Il computo di esempio ti serve ancora?</b> Puoi toglierlo adesso, oppure più tardi da «I miei computi» con «Elimina».</p>
+        <p><b>Il computo di esempio ti serve ancora?</b> Puoi toglierlo adesso, {desktop ? "oppure tenerlo aperto: non è salvato, sul computer resta solo se premi «Salva»." : "oppure più tardi da «I miei computi» con «Elimina»."}</p>
         <div className="riga-bottoni">
           <button className="btn" onClick={() => vai(passo - 1)}>Indietro</button>
           <button className="btn pieno" ref={avanti} onClick={() => fine(true)}>Togli il computo di esempio</button>

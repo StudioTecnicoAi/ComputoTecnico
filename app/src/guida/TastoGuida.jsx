@@ -72,8 +72,11 @@ export function BloccoGuida({ b }) {
 
 const dataIt = (iso) => (/^\d{4}-\d{2}-\d{2}$/.test(iso ?? "") ? iso.split("-").reverse().join("/") : "");
 
-/** Riquadro della guida da solo. guida: oggetto nel formato di guida.js; capitolo: id da aprire (o passo dell'app). */
-export function RiquadroGuida({ guida, capitolo, passo, chiudi }) {
+/**
+ * Riquadro della guida da solo. guida: oggetto nel formato di guida.js; capitolo: id da aprire (o passo dell'app);
+ * novita: true se l'app ha il riquadro delle novità (../novita/Novita.jsx), che si riapre da qui.
+ */
+export function RiquadroGuida({ guida, capitolo, passo, novita, chiudi }) {
   const [attivo, setAttivo] = useState(() => (guida.capitoli.some((c) => c.id === capitolo) ? capitolo : capitoloPerPasso(guida, passo)));
   const [cerca, setCerca] = useState("");
   const corpo = useRef(null);
@@ -93,6 +96,7 @@ export function RiquadroGuida({ guida, capitolo, passo, chiudi }) {
       <div className="st-gui-box" tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="st-gui-titolo">
         <div className="st-gui-testa">
           <h2 id="st-gui-titolo">Guida di {guida.app}{guida.versione && <small>versione {guida.versione}</small>}</h2>
+          {novita && <button type="button" onClick={() => { chiudi?.(); window.dispatchEvent(new Event("st-apri-novita")); }}>Novità</button>}
           <button type="button" onClick={() => chiudi?.()}>Chiudi</button>
         </div>
         <nav className="st-gui-indice" aria-label="Capitoli della guida">
@@ -135,8 +139,9 @@ export default function TastoGuida({ className, etichetta = "Guida", ...props })
   useEffect(() => {
     // F1 apre la guida, come nei programmi desktop
     const f1 = (e) => { if (e.key === "F1") { e.preventDefault(); setAperto(true); } };
-    // anche da fuori: menu Aiuto del programma desktop, link nell'app → window.dispatchEvent(new Event("st-apri-guida"))
-    const apri = () => setAperto(true);
+    // anche da fuori: menu Aiuto del programma desktop, link nell'app → window.dispatchEvent(new Event("st-apri-guida"));
+    // con CustomEvent e detail.capitolo si apre quel capitolo
+    const apri = (e) => setAperto(e.detail?.capitolo || true);
     window.addEventListener("keydown", f1);
     window.addEventListener("st-apri-guida", apri);
     return () => { window.removeEventListener("keydown", f1); window.removeEventListener("st-apri-guida", apri); };
@@ -144,7 +149,7 @@ export default function TastoGuida({ className, etichetta = "Guida", ...props })
   return (
     <>
       <button type="button" className={className || "st-gui-tasto"} title="Guida del programma (F1)" onClick={() => setAperto(true)}>{etichetta}</button>
-      {aperto && <RiquadroGuida {...props} chiudi={() => setAperto(false)} />}
+      {aperto && <RiquadroGuida {...props} {...(typeof aperto === "string" ? { capitolo: aperto } : {})} chiudi={() => setAperto(false)} />}
     </>
   );
 }
