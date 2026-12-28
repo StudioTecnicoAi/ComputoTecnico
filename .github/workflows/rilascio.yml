@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   costruisci:
@@ -48,6 +48,9 @@ jobs:
 
   rilascio:
     needs: costruisci
+    # solo questo passo può scrivere: la build esegue pacchetti di terzi
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
